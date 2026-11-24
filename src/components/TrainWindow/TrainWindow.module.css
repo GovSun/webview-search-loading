@@ -22,6 +22,9 @@
   width: 300px;
   height: 190px;
   margin-bottom: 14px;
+  /* drawn at 300 × 190, shown smaller (240 × 152): zoom scales layout and paint together, so the
+     window stays centred and every inner size keeps its proportion */
+  zoom: 0.8;
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
@@ -193,9 +196,8 @@
   }
 }
 
-/* Over the glass: one soft diagonal reflection, a barely visible grain, a faint inner shadow. */
+/* Over the glass: one soft diagonal reflection and a faint inner shadow (no grain: clean flat look). */
 .reflection,
-.grain,
 .innerShadow {
   position: absolute;
   inset: 0;
@@ -209,12 +211,6 @@
     var(--color-base-white-alpha-8) 48%,
     transparent 56%
   );
-}
-
-.grain {
-  background-image: var(--grain);
-  background-size: 128px 128px;
-  opacity: 0.05;
 }
 
 .innerShadow {

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
-import { grainUrl } from './grain';
 import { buildScene, GLASS_W, PAD } from './scene';
 import s from './TrainWindow.module.css';
 
@@ -19,7 +18,6 @@ const tone = (name: string) => ({ fill: `var(--color-base-${name})` });
 export function TrainWindow() {
   const rootRef = useRef<HTMLDivElement>(null);
   const layers = useMemo(() => buildScene(), []);
-  const grain = useMemo(() => grainUrl(), []);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -41,10 +39,8 @@ export function TrainWindow() {
     };
   }, []);
 
-  const vars: Vars = { '--grain': grain ?? 'none' };
-
   return (
-    <div ref={rootRef} className={s.root} data-train data-part="window" data-paused="false" style={vars} aria-hidden="true">
+    <div ref={rootRef} className={s.root} data-train data-part="window" data-paused="false" aria-hidden="true">
       <div className={s.frame}>
         <div className={s.gasket}>
           <div className={s.glass}>
@@ -79,7 +75,6 @@ export function TrainWindow() {
               </div>
             </div>
             <div className={s.reflection} />
-            <div className={s.grain} />
             <div className={s.innerShadow} />
           </div>
         </div>
