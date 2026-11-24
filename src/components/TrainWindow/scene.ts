@@ -8,14 +8,14 @@
  * a data-URI background, because the fills are DS variables (`var(--color-base-*)`) and a
  * background image cannot read CSS variables.
  *
- * Coordinates are scene pixels (0,0 = glass top-left, 252 × 312); the component scales the whole scene to the glass. The scene is drawn PAD px larger on
+ * Coordinates are scene pixels (0,0 = glass top-left, 512 × 312, the landscape glass at 1 / 0.5508); the component scales the whole scene to the glass. The scene is drawn PAD px larger on
  * every side so the car's sway never shows an edge.
  *
  * Winding: every polygon is clockwise on screen and every ellipse uses sweep 1 (clockwise), so
  * overlapping sub-paths of one tone never cancel under the non-zero rule.
  */
 
-export const GLASS_W = 252;
+export const GLASS_W = 512;
 export const GLASS_H = 312;
 export const PAD = 6;
 
@@ -213,7 +213,7 @@ function clouds(): Layer {
   const r = rngFrom(11);
   const st = new Strip(P);
   st.tone('body', fill(tok('gray-0')));
-  for (const c of [{ x: 130, y: 70, w: 96 }, { x: 470, y: 46, w: 74 }]) {
+  for (const c of [{ x: 130, y: 100, w: 96 }, { x: 470, y: 48, w: 74 }]) {
     const x = c.x + between(r, -14, 14);
     const { y, w } = c;
     st.item('body', x - w / 2, x + w / 2, (dx) =>

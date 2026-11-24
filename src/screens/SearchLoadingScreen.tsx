@@ -61,7 +61,7 @@ export function SearchLoadingScreen({
       </div>
 
       <main className={s.stage}>
-        <div className={s.loader} role="status" aria-live="polite">
+        <div className={train ? `${s.loader} ${s.loaderTrain}` : s.loader} role="status" aria-live="polite">
           {train ? <TrainWindow /> : <PlaneWindow />}
           <p className={s.message}>
             {message}

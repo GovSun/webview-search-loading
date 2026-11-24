@@ -5,7 +5,6 @@
 //
 // Writes to test-results/train/:
 //   train.still.png        full screen, 393 × 852 @2x, iPhone-like emulation
-//   train.open.png         the shade closed (t = 0.15 s), half way (0.75 s) and open (1.4 s), side by side
 //   train.film.png         8 frames of the window, 250 ms apart (animations are paused and seeked to
 //                          t0 + k·250 ms, so the spacing is exact and the pictures are reproducible)
 // and checks, with a non-zero exit code on failure:
@@ -70,7 +69,7 @@ const wallBox = (page) => page.evaluate(() => {
   return { x: r.x, y: r.y };
 });
 
-// ---- still, shade opening and filmstrip
+// ---- still and filmstrip
 {
   const { ctx, page } = await open();
   await page.waitForTimeout(1600);
@@ -80,7 +79,7 @@ const wallBox = (page) => page.evaluate(() => {
   };
   const clip = await page.evaluate(() => {
     const r = document.querySelector('[data-part="window"]').getBoundingClientRect();
-    return { x: r.x - 14, y: r.y - 10, width: r.width + 28, height: r.height + 20 };
+    return { x: r.x - 24, y: r.y - 10, width: r.width + 48, height: r.height + 36 };
   });
   const strip = (frames, name) => {
     const gap = 6;
@@ -100,17 +99,7 @@ const wallBox = (page) => page.evaluate(() => {
   }
   strip(frames, 'train.film.png');
 
-  // The shade: closed for the first 0.3 s, lifts over 0.9 s, stays slightly lowered. Only the shade
-  // animations are seeked; the scene stays at T0.
-  const shadeAt = async (t) => {
-    await page.evaluate((t) => document.getAnimations().forEach((a) => {
-      if ((a.animationName || '').includes('shade')) a.currentTime = t;
-    }), t);
-    await page.waitForTimeout(80);
-    return half(PNG.sync.read(await page.screenshot({ clip })));
-  };
-  strip([await shadeAt(150), await shadeAt(750), await shadeAt(1400)], 'train.open.png');
-  console.log(`wrote ${OUT}/train.still.png, train.open.png and train.film.png (${FRAMES} frames, ${STEP} ms apart)`);
+  console.log(`wrote ${OUT}/train.still.png and train.film.png (${FRAMES} frames, ${STEP} ms apart)`);
   await ctx.close();
 }
 

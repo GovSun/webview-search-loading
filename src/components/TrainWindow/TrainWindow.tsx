@@ -1,23 +1,20 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
-import frame from '../../assets/train-window/frame.svg';
-import rim from '../../assets/train-window/rim.svg';
-import { Shade } from '../PlaneWindow/Shade';
-import { BOX_U, FRAME_U, RIM_U, SHADE_TRAVEL, TRAIN_SHADE } from './geometry';
 import { grainUrl } from './grain';
 import { buildScene, GLASS_W, PAD } from './scene';
 import s from './TrainWindow.module.css';
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
+const tone = (name: string) => ({ fill: `var(--color-base-${name})` });
+
 /**
- * The train window, a sibling of PlaneWindow: the same layers (glass, rim, shade, frame), the same
- * Figma-px sizing (--u) and materials, with a rounded-rectangle contour instead of the porthole's
- * oval. Behind the glass, seven parallax strips of the Boom Gorge (scene.ts) slide at their own
- * speeds while the scene, not the window, rocks with the rail joints. The shade is the porthole's:
- * closed on open, lifts after 0.3 s over 0.9 s and stays slightly lowered.
- * Everything moves on the compositor (CSS transform / opacity); nothing per frame in JS. Paused
- * when the tab or webview is hidden or the window is off-screen; with reduced motion the scene is
- * one still frame and the shade is already open.
+ * A passenger-car window, 300 × 190: a thin flat frame, a rubber gasket line round the glass, a
+ * mullion near the top that cuts off a small transom pane (with a tiny latch), a slim ledge under
+ * it, and one soft curtain tied at the left. Behind the glass, seven parallax strips of the Boom
+ * Gorge (scene.ts) slide at their own speeds while the scene, not the window, rocks with the rail
+ * joints. Everything moves on the compositor (CSS transform); nothing per frame in JS. Paused when
+ * the tab or webview is hidden or the window is off-screen; with reduced motion the scene is one
+ * still frame.
  */
 export function TrainWindow() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -44,52 +41,60 @@ export function TrainWindow() {
     };
   }, []);
 
-  const vars: Vars = {
-    '--grain': grain ?? 'none',
-    '--shade-travel': `${SHADE_TRAVEL}px`,
-    '--box-w': BOX_U.w,
-    '--box-h': BOX_U.h,
-  };
+  const vars: Vars = { '--grain': grain ?? 'none' };
 
   return (
-    <div ref={rootRef} className={s.window} data-train data-part="window" data-paused="false" style={vars} aria-hidden="true">
-      <div className={s.glass}>
-        <div className={s.sway}>
-          <div className={s.jolt}>
-            <div className={s.scene}>
-              {layers.map((l) => {
-                const w = l.period + GLASS_W + 2 * PAD;
-                const h = l.y1 - l.y0;
-                const style: Vars = {
-                  top: l.y0 + PAD,
-                  width: w,
-                  height: h,
-                  '--dist': l.period,
-                  '--dur': `${(l.period / l.speed).toFixed(2)}s`,
-                  '--still': `${l.still}px`,
-                };
-                return (
-                  <svg
-                    key={l.id}
-                    className={s.layer}
-                    data-layer={l.id}
-                    style={style}
-                    viewBox={`${-PAD} ${l.y0} ${w} ${h}`}
-                    width={w}
-                    height={h}
-                    dangerouslySetInnerHTML={{ __html: l.markup }}
-                  />
-                );
-              })}
+    <div ref={rootRef} className={s.root} data-train data-part="window" data-paused="false" style={vars} aria-hidden="true">
+      <div className={s.frame}>
+        <div className={s.gasket}>
+          <div className={s.glass}>
+            <div className={s.sway}>
+              <div className={s.jolt}>
+                <div className={s.scene}>
+                  {layers.map((l) => {
+                    const w = l.period + GLASS_W + 2 * PAD;
+                    const h = l.y1 - l.y0;
+                    const style: Vars = {
+                      top: l.y0 + PAD,
+                      width: w,
+                      height: h,
+                      '--dist': l.period,
+                      '--dur': `${(l.period / l.speed).toFixed(2)}s`,
+                      '--still': `${l.still}px`,
+                    };
+                    return (
+                      <svg
+                        key={l.id}
+                        className={s.layer}
+                        data-layer={l.id}
+                        style={style}
+                        viewBox={`${-PAD} ${l.y0} ${w} ${h}`}
+                        width={w}
+                        height={h}
+                        dangerouslySetInnerHTML={{ __html: l.markup }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
             </div>
+            <div className={s.reflection} />
+            <div className={s.grain} />
+            <div className={s.innerShadow} />
           </div>
         </div>
-        <div className={s.reflection} />
-        <div className={s.grain} />
+        <div className={s.mullion}>
+          <div className={s.latch} />
+        </div>
       </div>
-      <img className={s.rim} src={rim} width={RIM_U.w} height={RIM_U.h} alt="" draggable={false} />
-      <Shade geometry={TRAIN_SHADE} classes={{ root: s.shade, rise: s.shadeRise, hold: s.shadeHold }} />
-      <img className={s.frame} src={frame} width={FRAME_U.w} height={FRAME_U.h} alt="" draggable={false} />
+      <div className={s.sill} />
+      <svg className={s.curtain} viewBox="0 0 70 206" width={70} height={206}>
+        <path style={tone('gray-0')} d="M0 6Q0 0 6 0H46C53 44 45 84 28 114C24 122 25 129 32 137C51 157 62 182 64 200Q64 206 58 206H0Z" />
+        <path style={tone('gray-50')} d="M13 0H25C30 52 26 96 18 122C13 152 21 182 27 206H12C6 172 11 142 13 118C16 84 15 40 13 0Z" />
+        <path style={tone('blue-50')} d="M33 0H41C45 44 40 84 29 112C37 128 44 150 50 206H42C38 168 33 140 27 124C36 98 38 48 33 0Z" />
+        <path style={tone('gray-100')} d="M46 0C53 44 45 84 28 114C24 122 25 129 32 137C40 145 47 156 52 170C46 150 38 138 31 128C30 122 32 118 36 112C46 90 50 46 46 0Z" />
+        <path style={tone('gray-200')} d="M14 111C24 106 34 108 42 116L39 125C31 118 22 118 16 122Z" />
+      </svg>
     </div>
   );
 }
