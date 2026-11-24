@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import arrowLeft from '../assets/icons/arrow-left.svg';
 import menuAlt from '../assets/icons/menu-alt.svg';
 import { Appbar } from '../components/Appbar/Appbar';
@@ -5,6 +6,8 @@ import { FilterBar, type QuickFilter } from '../components/FilterBar/FilterBar';
 import { IconButton } from '../components/IconButton/IconButton';
 import { PlaneWindow } from '../components/PlaneWindow/PlaneWindow';
 import { SearchSummary } from '../components/SearchSummary/SearchSummary';
+import { readParams } from '../components/TrainWindow/params';
+import { TrainWindow } from '../components/TrainWindow/TrainWindow';
 import s from './SearchLoadingScreen.module.css';
 
 export const QUICK_FILTERS: QuickFilter[] = [
@@ -29,9 +32,9 @@ type Props = {
 
 /** Figma «Экскурсии» → «Редактировать поиск» (903:119485): the search is running. */
 export function SearchLoadingScreen({
-  route = 'Бишкек → Москва',
-  details = '29 мая – 02 июнь, 1 пассажира',
-  message = 'Ищем авиабилеты....',
+  route,
+  details,
+  message,
   filters = QUICK_FILTERS,
   onBack,
   onEditSearch,
@@ -39,6 +42,13 @@ export function SearchLoadingScreen({
   onOpenAllFilters,
   onOpenFilter,
 }: Props) {
+  // `?mode=train` shows the train-window loader (`?wall=graphite|blue|sand`); without it, the plane.
+  const { mode, wall } = useMemo(() => readParams(), []);
+  const train = mode === 'train';
+  route ??= train ? 'Бишкек → Балыкчы' : 'Бишкек → Москва';
+  details ??= train ? '29 мая, 1 пассажир' : '29 мая – 02 июнь, 1 пассажира';
+  message ??= train ? 'Ищем билеты на поезд....' : 'Ищем авиабилеты....';
+
   return (
     <div className={s.screen}>
       <div className={s.top}>
@@ -50,9 +60,9 @@ export function SearchLoadingScreen({
         <FilterBar filters={filters} onOpenAll={onOpenAllFilters} onOpenFilter={onOpenFilter} />
       </div>
 
-      <main className={s.stage}>
-        <div className={s.loader} role="status" aria-live="polite">
-          <PlaneWindow />
+      <main className={train ? `${s.stage} ${s.stageTrain}` : s.stage}>
+        <div className={train ? `${s.loader} ${s.loaderTrain}` : s.loader} role="status" aria-live="polite">
+          {train ? <TrainWindow wall={wall} /> : <PlaneWindow />}
           <p className={s.message}>
             {message}
             <span className={s.shimmer} aria-hidden="true">
