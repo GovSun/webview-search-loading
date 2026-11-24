@@ -42,8 +42,8 @@ export function SearchLoadingScreen({
   onOpenAllFilters,
   onOpenFilter,
 }: Props) {
-  // `?mode=train` shows the train-window loader (`?wall=graphite|blue|sand`); without it, the plane.
-  const { mode, wall } = useMemo(() => readParams(), []);
+  // `?mode=train` shows the train-window loader; without it, the plane.
+  const { mode } = useMemo(() => readParams(), []);
   const train = mode === 'train';
   route ??= train ? 'Бишкек → Балыкчы' : 'Бишкек → Москва';
   details ??= train ? '29 мая, 1 пассажир' : '29 мая – 2 июн, 1 пассажир';
@@ -60,9 +60,9 @@ export function SearchLoadingScreen({
         <FilterBar filters={filters} onOpenAll={onOpenAllFilters} onOpenFilter={onOpenFilter} />
       </div>
 
-      <main className={train ? `${s.stage} ${s.stageTrain}` : s.stage}>
-        <div className={train ? `${s.loader} ${s.loaderTrain}` : s.loader} role="status" aria-live="polite">
-          {train ? <TrainWindow wall={wall} /> : <PlaneWindow />}
+      <main className={s.stage}>
+        <div className={s.loader} role="status" aria-live="polite">
+          {train ? <TrainWindow /> : <PlaneWindow />}
           <p className={s.message}>
             {message}
             <span className={s.shimmer} aria-hidden="true">

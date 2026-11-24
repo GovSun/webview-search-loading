@@ -4,11 +4,12 @@
 //   node scripts/train-film.mjs
 //
 // Writes to test-results/train/:
-//   <wall>.still.png       full screen, 393 × 852 @2x, iPhone-like emulation
-//   <wall>.film.png        8 frames of the window, 250 ms apart (animations are paused and seeked to
+//   train.still.png        full screen, 393 × 852 @2x, iPhone-like emulation
+//   train.open.png         the shade closed (t = 0.15 s), half way (0.75 s) and open (1.4 s), side by side
+//   train.film.png         8 frames of the window, 250 ms apart (animations are paused and seeked to
 //                          t0 + k·250 ms, so the spacing is exact and the pictures are reproducible)
 // and checks, with a non-zero exit code on failure:
-//   - the loop runs: the near layers move, the wall does not
+//   - the loop runs: the layers move, the window does not
 //   - main thread: no long tasks (PerformanceObserver) and the rAF cadence while animating
 //   - all animations pause on visibilitychange (and resume), and when the window leaves the screen
 //   - prefers-reduced-motion: no animations at all, the scene stands still
@@ -21,7 +22,6 @@ const EXE =
   `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1148/chrome-mac/Chromium.app/Contents/MacOS/Chromium`;
 const BASE = process.env.BASE || 'http://localhost:5173/';
 const OUT = 'test-results/train';
-const WALLS = ['graphite', 'blue', 'sand'];
 const FRAMES = 8;
 const STEP = 250; // ms
 const T0 = 2000; // ms into the loop for frame 0
@@ -53,12 +53,12 @@ function half(png) {
   return out;
 }
 
-async function open(wall, ctxOpts = {}) {
+async function open(ctxOpts = {}) {
   const ctx = await browser.newContext({ ...device, ...ctxOpts });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => failures.push(`page error: ${e.message}`));
-  await page.goto(`${BASE}?mode=train&wall=${wall}`);
-  await page.waitForSelector('[data-wall] svg[data-layer="foreground"]');
+  await page.goto(`${BASE}?mode=train`);
+  await page.waitForSelector('[data-train] svg[data-layer="foreground"]');
   await page.evaluate(() => document.fonts.ready);
   return { ctx, page };
 }
@@ -66,41 +66,57 @@ async function open(wall, ctxOpts = {}) {
 const layerX = (page, id) =>
   page.evaluate((id) => new DOMMatrix(getComputedStyle(document.querySelector(`[data-layer="${id}"]`)).transform).m41, id);
 const wallBox = (page) => page.evaluate(() => {
-  const r = document.querySelector('[data-wall]').getBoundingClientRect();
+  const r = document.querySelector('[data-train]').getBoundingClientRect();
   return { x: r.x, y: r.y };
 });
 
-// ---- stills and filmstrips
-for (const wall of WALLS) {
-  const { ctx, page } = await open(wall);
-  await page.waitForTimeout(600);
-  await page.evaluate((t) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t; }), T0);
-  await page.waitForTimeout(80);
-  await page.screenshot({ path: `${OUT}/${wall}.still.png` });
-
+// ---- still, shade opening and filmstrip
+{
+  const { ctx, page } = await open();
+  await page.waitForTimeout(1600);
+  const seek = async (t) => {
+    await page.evaluate((t) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t; }), t);
+    await page.waitForTimeout(80);
+  };
   const clip = await page.evaluate(() => {
     const r = document.querySelector('[data-part="window"]').getBoundingClientRect();
-    return { x: r.x - 12, y: r.y - 8, width: r.width + 24, height: r.height + 36 };
+    return { x: r.x - 14, y: r.y - 10, width: r.width + 28, height: r.height + 20 };
   });
+  const strip = (frames, name) => {
+    const gap = 6;
+    const { width: fw, height: fh } = frames[0];
+    const out = new PNG({ width: frames.length * fw + (frames.length - 1) * gap, height: fh });
+    out.data.fill(255);
+    frames.forEach((fr, k) => PNG.bitblt(fr, out, 0, 0, fw, fh, k * (fw + gap), 0));
+    fs.writeFileSync(`${OUT}/${name}`, PNG.sync.write(out));
+  };
+
+  await seek(T0);
+  await page.screenshot({ path: `${OUT}/train.still.png` });
   const frames = [];
   for (let k = 0; k < FRAMES; k++) {
-    await page.evaluate((t) => document.getAnimations().forEach((a) => { a.currentTime = t; }), T0 + k * STEP);
-    await page.waitForTimeout(60);
+    await seek(T0 + k * STEP);
     frames.push(half(PNG.sync.read(await page.screenshot({ clip }))));
   }
-  const gap = 6;
-  const { width: fw, height: fh } = frames[0];
-  const film = new PNG({ width: FRAMES * fw + (FRAMES - 1) * gap, height: fh });
-  film.data.fill(255);
-  frames.forEach((fr, k) => PNG.bitblt(fr, film, 0, 0, fw, fh, k * (fw + gap), 0));
-  fs.writeFileSync(`${OUT}/${wall}.film.png`, PNG.sync.write(film));
-  console.log(`wrote ${OUT}/${wall}.still.png and ${wall}.film.png (${FRAMES} frames, ${STEP} ms apart)`);
+  strip(frames, 'train.film.png');
+
+  // The shade: closed for the first 0.3 s, lifts over 0.9 s, stays slightly lowered. Only the shade
+  // animations are seeked; the scene stays at T0.
+  const shadeAt = async (t) => {
+    await page.evaluate((t) => document.getAnimations().forEach((a) => {
+      if ((a.animationName || '').includes('shade')) a.currentTime = t;
+    }), t);
+    await page.waitForTimeout(80);
+    return half(PNG.sync.read(await page.screenshot({ clip })));
+  };
+  strip([await shadeAt(150), await shadeAt(750), await shadeAt(1400)], 'train.open.png');
+  console.log(`wrote ${OUT}/train.still.png, train.open.png and train.film.png (${FRAMES} frames, ${STEP} ms apart)`);
   await ctx.close();
 }
 
-// ---- motion and main-thread health, default wall
+// ---- motion and main-thread health, the loader
 {
-  const { ctx, page } = await open('graphite');
+  const { ctx, page } = await open();
   await page.evaluate(() => {
     window.__long = [];
     new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push(e.duration))).observe({ entryTypes: ['longtask'] });
@@ -123,7 +139,7 @@ for (const wall of WALLS) {
   console.log(`rAF over ${SAMPLE_MS} ms: ${dt.length} frames, median ${pct(0.5).toFixed(1)} ms, p95 ${pct(0.95).toFixed(1)} ms, max ${sorted.at(-1).toFixed(1)} ms, > 25 ms: ${slow}`);
   console.log(`long tasks (> 50 ms): ${long.length}${long.length ? ` (${long.map((d) => d.toFixed(0)).join(', ')} ms)` : ''}`);
   check(before.fg !== after.fg && before.near !== after.near && before.water !== after.water, 'layers move over time');
-  check(wb0.x === wb1.x && wb0.y === wb1.y, 'wall stays put');
+  check(wb0.x === wb1.x && wb0.y === wb1.y, 'window stays put');
   check(long.length === 0, 'no long tasks while animating');
   check(slow <= Math.ceil(dt.length * 0.02), 'rAF cadence: at most 2 % of frames over 25 ms');
 
@@ -133,7 +149,7 @@ for (const wall of WALLS) {
     return {
       paused: layers.every((l) => getComputedStyle(l).animationPlayState.split(',').every((s) => s.trim() === 'paused')),
       running: layers.every((l) => getComputedStyle(l).animationPlayState.split(',').every((s) => s.trim() === 'running')),
-      attr: document.querySelector('[data-wall]').dataset.paused,
+      attr: document.querySelector('[data-train]').dataset.paused,
     };
   });
   await page.evaluate(() => {
@@ -157,21 +173,21 @@ for (const wall of WALLS) {
   check(shown.running && (await layerX(page, 'foreground')) !== s0, 'visibilitychange (visible): animations resume');
 
   // Off-screen: IntersectionObserver reports the window gone.
-  await page.evaluate(() => { document.querySelector('[data-wall]').style.display = 'none'; });
+  await page.evaluate(() => { document.querySelector('[data-train]').style.display = 'none'; });
   await page.waitForTimeout(300);
-  check((await page.evaluate(() => document.querySelector('[data-wall]').dataset.paused)) === 'true', 'window off-screen: animations paused');
+  check((await page.evaluate(() => document.querySelector('[data-train]').dataset.paused)) === 'true', 'window off-screen: animations paused');
   await ctx.close();
 }
 
 // ---- reduced motion
 {
-  const { ctx, page } = await open('graphite', { reducedMotion: 'reduce' });
+  const { ctx, page } = await open({ reducedMotion: 'reduce' });
   await page.waitForTimeout(500);
   const n = await page.evaluate(() => document.getAnimations().length);
   const a = await layerX(page, 'foreground');
   await page.waitForTimeout(500);
   check(n === 0 && a === (await layerX(page, 'foreground')), `prefers-reduced-motion: no animations (${n}), scene static`);
-  await page.screenshot({ path: `${OUT}/graphite.reduced.png` });
+  await page.screenshot({ path: `${OUT}/train.reduced.png` });
   await ctx.close();
 }
 

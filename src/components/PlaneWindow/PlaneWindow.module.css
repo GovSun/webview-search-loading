@@ -126,7 +126,7 @@
 
 @keyframes shade-rise {
   from {
-    transform: translateY(95.83px);
+    transform: translateY(var(--shade-travel, 95.83px));
   }
   to {
     transform: none;
@@ -135,7 +135,7 @@
 
 @keyframes shade-hold {
   from {
-    transform: translateY(-95.83px);
+    transform: translateY(calc(var(--shade-travel, 95.83px) * -1));
   }
   to {
     transform: none;

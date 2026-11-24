@@ -1,145 +1,60 @@
 /*
- * Train window «Боомское ущелье». Sizes are fixed px at the design width (393): window 280 × 340 with
- * a corner radius of 28 % of its width, glass inset 14. Colours are DS Mtravel 2.0 variables; the
- * only colours without a DS token are the four rock tones below, named --train-rock-*.
+ * Train window «Боомское ущелье», built like PlaneWindow (read its CSS first): box, frame, rim, glass
+ * and shade are laid out in --u, one Figma px (1.2 css px). Offsets inside the box are the
+ * porthole's: glass 19.884, 25.175; rim 12.866, 16.613; frame 0.653, 1.602. Only the glass is bigger
+ * (112 × 138.667) and every contour is a rounded rectangle (scripts/train-window.py).
  *
  * Motion: every moving thing is a CSS transform or opacity animation on its own compositor layer.
  *   .layer  strip drifting one period per loop, linear, at its own speed (scene.ts)
  *   .sway   the car rocking: ±0.15° and ±1 px over 3.5 s
  *   .jolt   rail joints: a quick 1.4 px double knock («тук-тук») every 1.1 s that settles
- * The wall and the frame never move: the camera is inside the car.
+ *   shade   the porthole's: closed, 0.3 s wait, 0.9 s easeInOutCubic up, then stays lowered
+ * The window never moves: the camera is inside the car.
  */
-.wall {
-  /* Rock has no DS token (the DS greys are cool): warm grey-brown, four tones. */
-  --train-rock-light: #c9baa7;
-  --train-rock-mid: #9e8a74;
-  --train-rock-dark: #6f5d4d;
-  --train-rock-scree: #dccfbe;
-
-  --pad: 6px;
+.window {
+  --u: 1.2px;
+  /* Pastel tones from DS tokens, warmed or cooled with color-mix where the browser has it. */
+  --train-far-lit: var(--color-base-gray-200);
+  --train-far-shade: var(--color-base-gray-250);
+  --train-rock-lit: var(--color-base-gray-150);
+  --train-rock-shade: var(--color-base-gray-250);
   position: relative;
-  width: 100%;
-  height: 444px;
-  overflow: hidden;
-  border-radius: var(--radius-xl);
-  background: linear-gradient(180deg, var(--wall-top), var(--wall-bottom));
+  flex-shrink: 0;
+  width: calc(var(--box-w) * var(--u));
+  height: calc(var(--box-h) * var(--u));
+  pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
-  pointer-events: none;
 }
 
-/* ---- wall palettes: ?wall=graphite (default) | blue | sand ---- */
-.wall,
-.wall[data-wall='graphite'] {
-  --wall-top: var(--color-base-gray-800);
-  --wall-bottom: var(--color-base-black-800);
-  --frame: var(--color-base-gray-700);
-  --frame-inner: var(--color-base-gray-600);
-  --sill-top: var(--color-base-gray-500);
-  --sill-front: var(--color-base-gray-700);
-  --seam: var(--color-base-black-alpha-40);
-  --seam-hi: var(--color-base-white-alpha-8);
-  --dado: var(--color-base-black-alpha-24);
-}
-
-.wall[data-wall='blue'] {
-  --wall-top: var(--color-base-blue-600);
-  --wall-bottom: var(--color-base-blue-800);
-  --frame: var(--color-base-blue-100);
-  --frame-inner: var(--color-base-blue-50);
-  --sill-top: var(--color-base-white);
-  --sill-front: var(--color-base-blue-100);
-  --seam: var(--color-base-black-alpha-20);
-  --seam-hi: var(--color-base-white-alpha-16);
-  --dado: var(--color-base-black-alpha-12);
-}
-
-.wall[data-wall='sand'] {
-  --wall-top: var(--color-base-gray-150);
-  --wall-bottom: var(--color-base-gray-250);
-  --frame: var(--color-base-white);
-  --frame-inner: var(--color-base-gray-50);
-  --sill-top: var(--color-base-white);
-  --sill-front: var(--color-base-gray-150);
-  --seam: var(--color-base-black-alpha-12);
-  --seam-hi: var(--color-base-white-alpha-64);
-  --dado: var(--color-base-black-alpha-8);
-}
-
-/* Warm the grey with the DS orange tint where the browser can mix colours. */
 @supports (color: color-mix(in srgb, red 50%, blue)) {
-  .wall[data-wall='sand'] {
-    --wall-top: color-mix(in srgb, var(--color-base-orange-50) 72%, var(--color-base-gray-200));
-    --wall-bottom: color-mix(in srgb, var(--color-base-orange-50) 38%, var(--color-base-gray-250));
+  .window {
+    --train-far-lit: color-mix(in srgb, var(--color-base-blue-100) 45%, var(--color-base-gray-200));
+    --train-far-shade: color-mix(in srgb, var(--color-base-blue-100) 25%, var(--color-base-gray-250));
+    --train-rock-lit: color-mix(in srgb, var(--color-base-orange-50) 70%, var(--color-base-gray-150));
+    --train-rock-shade: color-mix(in srgb, var(--color-base-orange-50) 35%, var(--color-base-gray-250));
   }
-}
-
-/* ---- wall details ---- */
-.seam {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: linear-gradient(90deg, var(--seam) 0 2px, var(--seam-hi) 2px 3px);
-}
-.seam[data-side='left'] {
-  left: calc(50% - 150px);
-}
-.seam[data-side='right'] {
-  right: calc(50% - 150px);
-  transform: scaleX(-1);
-}
-
-.grain {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background-image: var(--grain);
-  background-size: 128px 128px;
-  opacity: 0.07;
-}
-
-.window {
-  position: absolute;
-  left: 50%;
-  top: 24px;
-  width: 280px;
-  height: 340px;
-  margin-left: -140px;
-  border-radius: 78px;
-  background:
-    linear-gradient(150deg, var(--color-base-white-alpha-24), transparent 45%, var(--color-base-black-alpha-16)),
-    var(--frame);
-  box-shadow:
-    0 12px 20px -8px var(--color-base-black-alpha-40),
-    0 2px 4px var(--color-base-black-alpha-20),
-    inset 0 1px 0 var(--color-base-white-alpha-40);
-}
-
-/* The inner frame with its bevel: lit from the top left, so the lower right edge catches the light. */
-.bevel {
-  position: absolute;
-  inset: 9px;
-  border-radius: 69px;
-  background:
-    linear-gradient(330deg, var(--color-base-white-alpha-24), transparent 50%, var(--color-base-black-alpha-24)),
-    var(--frame-inner);
-  box-shadow: inset 0 0 0 1px var(--color-base-black-alpha-8);
 }
 
 .glass {
   position: absolute;
-  inset: 14px;
+  left: calc(19.884 * var(--u));
+  top: calc(25.175 * var(--u));
+  width: calc(112 * var(--u));
+  height: calc(138.667 * var(--u));
   overflow: hidden;
-  border-radius: 64px;
-  /* Own stacking context and layer, so WebKit clips the moving layers to the rounded corners. */
+  -webkit-mask-image: url('../../assets/train-window/glass-mask.svg');
+  mask-image: url('../../assets/train-window/glass-mask.svg');
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  /* Own layer, so WebKit clips the moving strips to the mask. */
   isolation: isolate;
   transform: translateZ(0);
-  -webkit-mask-image: -webkit-radial-gradient(white, black);
-  background: var(--color-base-blue-100);
+  background: var(--color-base-blue-50);
 }
 
-/* ---- the scene ---- */
 .sway,
 .jolt {
   position: absolute;
@@ -153,28 +68,24 @@
   animation: jolt 1.1s linear infinite;
 }
 
-/* Bigger than the glass by --pad on every side, so rocking never shows an edge. */
+/*
+ * The scene is drawn in scene px (252 × 312 glass, 6 px of margin on every side so rocking never
+ * shows an edge) and scaled to the glass: 112 u × 1.2 / 252 = 0.5333.
+ */
 .scene {
   position: absolute;
-  left: calc(var(--pad) * -1);
-  top: calc(var(--pad) * -1);
-  width: calc(var(--gw) + var(--pad) * 2);
-  height: calc(var(--gh) + var(--pad) * 2);
+  left: 0;
+  top: 0;
+  width: 264px;
+  height: 324px;
   overflow: hidden;
-  /* A soft pale sun: a white disc in a faint yellow halo, fixed in the sky. */
-  background:
-    radial-gradient(
-      circle at 76% 17%,
-      var(--color-base-white-alpha-88) 0 11px,
-      var(--color-base-yellow-50) 12px,
-      var(--color-base-white-alpha-24) 24px,
-      transparent 46px
-    ),
-    linear-gradient(
+  transform-origin: 0 0;
+  transform: translate(-3.2px, -3.2px) scale(0.5333);
+  background: linear-gradient(
     180deg,
-    var(--color-base-blue-400) 0%,
-    var(--color-base-blue-100) 46%,
-    var(--color-base-blue-50) 66%
+    var(--color-base-blue-100) 0%,
+    var(--color-base-blue-50) 50%,
+    var(--color-base-gray-0) 80%
   );
 }
 
@@ -187,28 +98,12 @@
   animation: drift var(--dur) linear infinite;
 }
 
-/* Water glints also breathe: a gentle shimmer on top of the flow. */
-.shimmer {
-  animation:
-    drift var(--dur) linear infinite,
-    shimmer var(--pulse) ease-in-out var(--pulse-delay) infinite alternate;
-}
-
 @keyframes drift {
   from {
     transform: translate3d(0, 0, 0);
   }
   to {
     transform: translate3d(calc(var(--dist) * -1px), 0, 0);
-  }
-}
-
-@keyframes shimmer {
-  from {
-    opacity: 0.3;
-  }
-  to {
-    opacity: 1;
   }
 }
 
@@ -257,85 +152,100 @@
   }
 }
 
-/* ---- over the glass ---- */
-.innerShadow,
+/* One soft diagonal reflection and a barely visible grain, static over the glass. */
 .reflection,
-.glassGrain {
+.grain {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
 }
 
-.innerShadow {
-  box-shadow:
-    inset 0 8px 14px -4px var(--color-base-black-alpha-40),
-    inset 0 -2px 8px -2px var(--color-base-black-alpha-16),
-    inset 0 0 0 1px var(--color-base-black-alpha-16);
-}
-
-/* One soft diagonal reflection, static like the glass. */
 .reflection {
   background: linear-gradient(
     112deg,
-    transparent 20%,
-    var(--color-base-white-alpha-12) 31%,
-    var(--color-base-white-alpha-16) 38%,
-    var(--color-base-white-alpha-6) 47%,
+    transparent 24%,
+    var(--color-base-white-alpha-24) 36%,
+    var(--color-base-white-alpha-8) 46%,
     transparent 54%
   );
 }
 
-.glassGrain {
-  opacity: 0.1;
+.grain {
+  background-image: var(--grain);
+  background-size: 128px 128px;
+  opacity: 0.05;
 }
 
-/* ---- sill, accent line, lower panel ---- */
-.sill {
+/* Rim, shade and frame lie over the glass in the porthole's order and offsets. */
+.rim {
   position: absolute;
-  left: 50%;
-  top: 356px;
-  width: 316px;
-  height: 24px;
-  margin-left: -158px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, var(--sill-top) 0 9px, var(--sill-front) 9px 100%);
-  box-shadow:
-    0 8px 12px -4px var(--color-base-black-alpha-40),
-    inset 0 1px 0 var(--color-base-white-alpha-50),
-    inset 0 -9px 8px -8px var(--color-base-black-alpha-20);
+  left: calc(12.866 * var(--u));
+  top: calc(16.613 * var(--u));
+  width: calc(126.0333 * var(--u));
+  height: calc(159.0038 * var(--u));
+  max-width: none;
 }
 
-.stripe {
+.shade {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 394px;
-  height: 4px;
-  background: var(--color-bg-action);
+  left: calc(12.866 * var(--u));
+  top: calc(16.613 * var(--u));
+  width: calc(126.0333 * var(--u));
+  height: calc(159.0038 * var(--u));
 }
 
-.dado {
+/* The porthole's shade timing and curve (0.3 s wait, 900 ms easeInOutCubic); the travel is the rim height minus the 15.7 left showing. */
+.shadeRise {
+  animation: shade-rise 900ms cubic-bezier(0.65, 0, 0.35, 1) 300ms both;
+}
+
+.shadeHold {
+  animation: shade-hold 900ms cubic-bezier(0.65, 0, 0.35, 1) 300ms both;
+}
+
+@keyframes shade-rise {
+  from {
+    transform: translateY(var(--shade-travel));
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes shade-hold {
+  from {
+    transform: translateY(calc(var(--shade-travel) * -1));
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* The porthole's frame shadow recipe: CSS drop-shadow (σ = blur), not an SVG filter. */
+.frame {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 398px;
-  bottom: 0;
-  background: var(--dado);
+  left: calc(0.653 * var(--u));
+  top: calc(1.602 * var(--u));
+  width: calc(150.4606 * var(--u));
+  height: calc(191.6248 * var(--u));
+  max-width: none;
+  filter: drop-shadow(0 calc(0.763 * var(--u)) calc(2.479 * var(--u)) rgba(77, 61, 56, 0.42));
 }
 
 /* ---- pause: hidden tab / webview in the background, or the window scrolled off ---- */
-.wall[data-paused='true'] * {
+.window[data-paused='true'] *,
+.window[data-paused='true'] {
   animation-play-state: paused;
 }
 
-/* ---- reduced motion: one composed still frame ---- */
+/* ---- reduced motion: one composed still frame, shade already open ---- */
 @media (prefers-reduced-motion: reduce) {
   .sway,
-  .jolt {
+  .jolt,
+  .shadeRise,
+  .shadeHold {
     animation: none;
   }
-  .layer,
-  .shimmer {
+  .layer {
     animation: none;
     transform: translate3d(calc(var(--still) * -1), 0, 0);
   }

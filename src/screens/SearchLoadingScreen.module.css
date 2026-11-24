@@ -35,16 +35,6 @@
   width: 152px;
 }
 
-/* Train loader: the wall card is wider than the plane window, and there is more of it to centre. */
-.stageTrain {
-  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1.35fr);
-}
-
-.loaderTrain {
-  width: 100%;
-  padding: 0 var(--spacing-lg);
-}
-
 /* IM-15 M, text/tertiary */
 .message {
   position: relative;
