@@ -46,7 +46,7 @@ export function SearchLoadingScreen({
   const { mode, wall } = useMemo(() => readParams(), []);
   const train = mode === 'train';
   route ??= train ? 'Бишкек → Балыкчы' : 'Бишкек → Москва';
-  details ??= train ? '29 мая, 1 пассажир' : '29 мая – 02 июнь, 1 пассажира';
+  details ??= train ? '29 мая, 1 пассажир' : '29 мая – 2 июн, 1 пассажир';
   message ??= train ? 'Ищем билеты на поезд....' : 'Ищем авиабилеты....';
 
   return (

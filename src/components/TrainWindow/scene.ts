@@ -136,83 +136,104 @@ const stroke = (color: string, w: number, opacity = 1) =>
 const stop = (offset: number, color: string, opacity = 1) =>
   `<stop offset="${offset}" style="stop-color:${color};stop-opacity:${opacity}"/>`;
 
-// ---------------------------------------------------------------- skylines
+// ---------------------------------------------------------------- mountains
 
-type Skyline = { vals: number[]; step: number; n: number };
-
-/** Periodic crag profile: random anchors every `every` samples, linear between, plus jitter. */
-function skyline(r: Rng, period: number, step: number, every: number, yLo: number, yHi: number, rough: number): Skyline {
-  const n = period / step;
-  const anchors = Array.from({ length: n / every }, () => yLo + (yHi - yLo) * Math.pow(r(), 1.15));
-  const vals = Array.from({ length: n }, (_, i) => {
-    const a = Math.floor(i / every);
-    const t = (i % every) / every;
-    const y0 = anchors[a % anchors.length]!;
-    const y1 = anchors[(a + 1) % anchors.length]!;
-    return y0 + (y1 - y0) * t + (r() - 0.5) * rough;
-  });
-  return { vals, step, n };
-}
-
-const yAt = (s: Skyline, x: number) => {
-  const t = x / s.step;
-  const i = Math.floor(t);
-  const a = s.vals[mod(i, s.n)]!;
-  const b = s.vals[mod(i + 1, s.n)]!;
-  return a + (b - a) * (t - i);
+type Range = {
+  count: number;
+  /** Peak and valley vertices for index i (any integer; wraps with the period). */
+  peak: (i: number) => [number, number];
+  valley: (i: number) => [number, number];
 };
 
-/** The whole mass under the skyline, across the strip. */
-function mass(strip: Strip, key: string, s: Skyline, base: number) {
-  const i0 = Math.floor(strip.lo / s.step) - 1;
-  const i1 = Math.ceil(strip.hi / s.step) + 1;
-  const pts: Array<[number, number]> = [[i0 * s.step, base]];
-  for (let i = i0; i <= i1; i++) pts.push([i * s.step, s.vals[mod(i, s.n)]!]);
-  pts.push([i1 * s.step, base]);
-  strip.raw(key, poly(pts));
+/**
+ * A periodic range: `count` peaks of uneven height and spacing, a valley before each one. Peak i sits
+ * between valley i and valley i + 1; everything wraps by the period.
+ */
+function range(r: Rng, period: number, count: number, peakY: [number, number], valleyY: [number, number]): Range {
+  const slot = period / count;
+  const xp = Array.from({ length: count }, (_, i) => (i + 0.5 + between(r, -0.28, 0.28)) * slot);
+  const yp = Array.from({ length: count }, () => between(r, peakY[0], peakY[1]));
+  const xvBase = Array.from({ length: count }, (_, i) => (xp[mod(i - 1, count)]! + (i === 0 ? -period : 0) + xp[i]!) / 2);
+  const xv = xvBase.map((x) => x + between(r, -slot * 0.12, slot * 0.12));
+  const yv = Array.from({ length: count }, () => between(r, valleyY[0], valleyY[1]));
+  const wrap = (arr: number[], i: number) => arr[mod(i, count)]! + Math.floor(i / count) * period;
+  return {
+    count,
+    peak: (i) => [wrap(xp, i), yp[mod(i, count)]!],
+    valley: (i) => [wrap(xv, i), yv[mod(i, count)]!],
+  };
 }
 
-/** Peaks with the right-hand flank down to the next valley, as a polygon (the shaded face). */
-function peaks(s: Skyline) {
-  const out: Array<{ i: number; j: number }> = [];
-  for (let i = 0; i < s.n; i++) {
-    const y = s.vals[i]!;
-    if (!(y < s.vals[mod(i - 1, s.n)]! && y <= s.vals[mod(i + 1, s.n)]!)) continue;
-    let j = i + 1;
-    while (j - i < s.n && s.vals[mod(j + 1, s.n)]! >= s.vals[mod(j, s.n)]!) j++;
-    out.push({ i, j });
+/** The silhouette of a range: valleys and peaks with a slightly rounded tip, across the strip. */
+function silhouette(st: Strip, key: string, rg: Range, base: number) {
+  const pts: Array<[number, number]> = [];
+  const first = -2;
+  let i = first;
+  for (; rg.valley(i)[0] < st.hi + 40; i++) {
+    pts.push(rg.valley(i));
+    const [x, y] = rg.peak(i);
+    pts.push([x - 3, y + 2.4], [x, y], [x + 3, y + 2.4]);
   }
-  return out;
+  pts.push(rg.valley(i));
+  const a = pts[0]!;
+  const z = pts[pts.length - 1]!;
+  st.raw(key, poly([[a[0], base], ...pts, [z[0], base]]));
 }
 
-function shadowFaces(strip: Strip, key: string, r: Rng, s: Skyline, base: number) {
-  for (const { i, j } of peaks(s)) {
-    const drift = between(r, 4, 14);
-    const pts: Array<[number, number]> = [];
-    for (let k = i; k <= j; k++) pts.push([k * s.step, s.vals[mod(k, s.n)]!]);
-    const xa = i * s.step;
-    const xb = j * s.step;
-    strip.item(key, xa, xb, (dx) =>
-      poly([...pts.map(([x, y]) => [x + dx, y] as [number, number]), [xb + dx, base], [xa + drift + dx, base]]),
-    );
-  }
-}
+/** Flank x at height y between a valley and the apex. */
+const flankX = (v: [number, number], a: [number, number], y: number) => v[0] + ((a[0] - v[0]) * (v[1] - y)) / (v[1] - a[1]);
 
-/** Dark couloirs hanging from the skyline. */
-function crevices(strip: Strip, key: string, r: Rng, s: Skyline, every: number, len: [number, number]) {
-  for (let x = r() * every; x < strip.period; x += every * between(r, 0.6, 1.5)) {
-    const ys = yAt(s, x) + 5;
-    const w = between(r, 4, 9);
-    const l = between(r, len[0], len[1]);
-    const tilt = between(r, -9, 9);
-    strip.item(key, x - w - 12, x + w + 12, (dx) =>
-      poly([
-        [x - w / 2 + dx, ys],
-        [x + w / 2 + dx, ys],
-        [x + tilt + 0.6 + dx, ys + l],
-        [x + tilt - 0.6 + dx, ys + l],
-      ]),
+type Faces = { shade: string; facetLit?: string; facetShade?: string; snow?: { lit: string; shade: string; below: number } };
+
+/**
+ * Light from the upper left: every peak is split by a ridge line from its apex to the foot, the left
+ * part keeps the lit tone of the silhouette, the right part is the shadow face. 1-2 narrow facet
+ * wedges break each face up; high peaks get a snow cap in the same two tones.
+ */
+function faces(st: Strip, r: Rng, rg: Range, base: number, tones: Faces) {
+  for (let i = 0; i < rg.count; i++) {
+    const vl = rg.valley(i);
+    const [ax, ay] = rg.peak(i);
+    const vr = rg.valley(i + 1);
+    const d = between(r, 3, 12);
+    const apex: [number, number] = [ax, ay];
+    // shadow face
+    st.item(tones.shade, vl[0], vr[0], (dx) =>
+      poly([[ax + dx, ay], [ax + 3 + dx, ay + 2.4], [vr[0] + dx, vr[1]], [vr[0] + dx, base], [ax + d + dx, base]]),
     );
+    // facet lines: a narrow wedge hanging from the left flank, one from the right flank
+    if (tones.facetLit) {
+      const t = between(r, 0.3, 0.6);
+      const sy = vl[1] + (ay - vl[1]) * t;
+      const sx = flankX(vl, apex, sy);
+      const len = between(r, 26, 58);
+      const ex = sx + (ax + d - sx) * between(r, 0.35, 0.6);
+      st.item(tones.facetLit, sx - 4, ex + 4, (dx) => poly([[sx + dx, sy], [sx + 5 + dx, sy - 3], [ex + dx, sy + len]]));
+    }
+    if (tones.facetShade) {
+      const t = between(r, 0.25, 0.55);
+      const sy = vr[1] + (ay - vr[1]) * t;
+      const sx = vr[0] + (ax - vr[0]) * ((vr[1] - sy) / (vr[1] - ay));
+      const len = between(r, 22, 50);
+      st.item(tones.facetShade, sx - 6, sx + 14, (dx) => poly([[sx + dx, sy], [sx + 6 + dx, sy + 2], [sx + 3 + dx, sy + len]]));
+    }
+    if (tones.snow && ay < tones.snow.below) {
+      const h = between(r, 12, 20);
+      const yb = ay + h;
+      const xl = flankX(vl, apex, yb);
+      const xr = vr[0] + (ax - vr[0]) * ((vr[1] - yb) / (vr[1] - ay));
+      const xm = ax + d * (h / (base - ay));
+      const zig = (a: number, b: number): Array<[number, number]> => {
+        const n = 3;
+        return Array.from({ length: n + 1 }, (_, k) => [a + ((b - a) * k) / n, yb - (k % 2 === 0 ? 0 : h * 0.3)] as [number, number]);
+      };
+      st.item(tones.snow.lit, xl, xm, (dx) =>
+        poly([[ax + dx, ay], [xm + dx, yb], ...zig(xm, xl).map(([x, y]) => [x + dx, y] as [number, number])]),
+      );
+      st.item(tones.snow.shade, xm, xr, (dx) =>
+        poly([[ax + dx, ay], [xr + dx, yb], ...zig(xr, xm).map(([x, y]) => [x + dx, y] as [number, number])]),
+      );
+    }
   }
 }
 
@@ -245,198 +266,159 @@ function clouds(): Layer {
   return { id: 'clouds', period: P, speed: 4, y0: 10, y1: 100, markup: st.markup(), still: 40 };
 }
 
+
 function ridges(): Layer {
+  // Far range: cool grey-blue with snow caps. Peaks reach 25-35 % of the glass height.
   const P = 960;
   const r = rngFrom(23);
   const st = new Strip(P);
-  const base = 200;
-  st.tone('backLit', fill(tok('gray-250')));
-  st.tone('backShade', fill(tok('gray-300')));
-  st.tone('snow', fill(tok('white-alpha-90')));
-  st.tone('backHaze', fill(tok('blue-100'), 0.35));
-  st.tone('frontLit', fill(tok('gray-400')));
-  st.tone('frontShade', fill(tok('gray-500'), 0.8));
-  st.tone('frontHaze', fill(tok('blue-100'), 0.3));
-
-  const back = skyline(r, P, 32, 3, 92, 134, 8);
-  mass(st, 'backLit', back, base);
-  shadowFaces(st, 'backShade', r, back, base);
-  // Snow caps on the highest peaks: a wedge from the summit with a ragged lower edge.
-  for (const { i } of peaks(back)) {
-    const y = back.vals[i]!;
-    if (y > 112) continue;
-    const x = i * back.step;
-    const h = between(r, 11, 17);
-    const wl = Math.min(back.step, (h * back.step) / Math.max(back.vals[mod(i - 1, back.n)]! - y, 4));
-    const wr = Math.min(back.step, (h * back.step) / Math.max(back.vals[mod(i + 1, back.n)]! - y, 4));
-    st.item('snow', x - wl, x + wr, (dx) =>
-      poly([
-        [x + dx, y],
-        [x + wr + dx, y + h],
-        [x + wr * 0.55 + dx, y + h * 0.62],
-        [x + wr * 0.2 + dx, y + h * 0.95],
-        [x - wl * 0.3 + dx, y + h * 0.6],
-        [x - wl + dx, y + h],
-      ]),
-    );
-  }
-  mass(st, 'backHaze', back, base);
-
-  const front = skyline(r, P, 32, 5, 118, 156, 6);
-  mass(st, 'frontLit', front, base);
-  shadowFaces(st, 'frontShade', r, front, base);
-  mass(st, 'frontHaze', front, base);
-  return { id: 'ridges', period: P, speed: 8, y0: 86, y1: base, markup: st.markup(), still: 120 };
+  const base = 214;
+  st.tone('lit', fill(tok('gray-250')));
+  st.tone('shade', fill(tok('gray-400'), 0.9));
+  st.tone('facetLit', fill(tok('gray-300'), 0.8));
+  st.tone('facetShade', fill(tok('gray-500'), 0.35));
+  st.tone('snowLit', fill(tok('white')));
+  st.tone('snowShade', fill(tok('blue-100')));
+  st.tone('haze', fill(tok('blue-100'), 0.3));
+  const rg = range(r, P, 5, [80, 110], [132, 156]);
+  silhouette(st, 'lit', rg, base);
+  faces(st, r, rg, base, { shade: 'shade', facetLit: 'facetLit', facetShade: 'facetShade', snow: { lit: 'snowLit', shade: 'snowShade', below: 108 } });
+  silhouette(st, 'haze', rg, base);
+  return { id: 'ridges', period: P, speed: 8, y0: 74, y1: base, markup: st.markup(), still: 120 };
 }
 
-type SlopeOpts = {
-  id: string;
-  seed: number;
-  period: number;
-  step: number;
-  every: number;
-  yLo: number;
-  yHi: number;
-  base: number;
-  speed: number;
-  haze: number;
-  detail: boolean;
-  still: number;
-};
-
-function slopes(o: SlopeOpts): Layer {
-  const r = rngFrom(o.seed);
-  const st = new Strip(o.period);
-  // The lower slope sits in the gorge's shade: a soft darkening towards the water.
-  st.def(`<linearGradient id="trd" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('black-alpha-2'), 0)}${stop(1, tok('black-alpha-24'))}</linearGradient>`);
+function middle(): Layer {
+  // Middle range: warm rock, light from the upper left.
+  const P = 1200;
+  const r = rngFrom(31);
+  const st = new Strip(P);
+  const base = 204;
   st.tone('lit', fill(ROCK.light));
   st.tone('shade', fill(ROCK.mid));
-  st.tone('crev', fill(ROCK.dark, 0.5));
-  st.tone('scree', fill(ROCK.scree, 0.85));
-  st.tone('screeShade', fill(ROCK.mid, 0.55));
-  st.tone('scrubA', fill(tok('teal-600'), 0.62));
-  st.tone('scrubB', fill(tok('green-700'), 0.58));
-  st.tone('haze', fill(tok('blue-100'), o.haze));
-  st.tone('depth', 'fill:url(#trd)');
-  st.tone('foot', fill(tok('teal-600'), 0.8));
-
-  const sk = skyline(r, o.period, o.step, o.every, o.yLo, o.yHi, 9);
-  mass(st, 'lit', sk, o.base + 4);
-  shadowFaces(st, 'shade', r, sk, o.base + 4);
-  crevices(st, 'crev', r, sk, o.detail ? 34 : 56, o.detail ? [26, 78] : [20, 50]);
-  if (o.detail) {
-    // Scree fans spilling to the water, with a dark gully down the middle.
-    for (let x = r() * 90; x < o.period; x += between(r, 70, 150)) {
-      const h = between(r, 22, 44);
-      const hw = between(r, 26, 46);
-      st.item('scree', x - hw, x + hw, (dx) =>
-        poly([[x + dx, o.base - h], [x + hw + dx, o.base + 2], [x - hw + dx, o.base + 2]]),
-      );
-      st.item('screeShade', x - hw, x + hw, (dx) =>
-        poly([[x + dx, o.base - h], [x + hw + dx, o.base + 2], [x + hw * 0.1 + dx, o.base + 2]]),
-      );
-    }
-    // Sparse scrub clinging to the lower slope.
-    for (let x = r() * 60; x < o.period; x += between(r, 55, 120)) {
-      const cy = o.base - between(r, 8, 52);
-      const key = r() < 0.55 ? 'scrubA' : 'scrubB';
-      const parts: Array<[number, number, number, number]> = Array.from({ length: 4 }, () => [
-        x + between(r, -13, 13),
-        cy + between(r, -6, 6),
-        between(r, 4, 9),
-        between(r, 3, 6),
-      ]);
-      st.item(key, x - 24, x + 24, (dx) => parts.map(([cx, cy2, rx, ry]) => ell(cx + dx, cy2, rx, ry)).join(''));
-    }
-  }
-  // Bank-side bushes along the foot of the slope.
-  for (let x = 0; x < o.period; x += between(r, 9, 17)) {
-    const rx = between(r, 7, 13);
-    const ry = between(r, 4, 7);
-    st.item('foot', x - rx, x + rx, (dx) => ell(x + dx, o.base - 1, rx, ry));
-  }
-  mass(st, 'haze', sk, o.base + 4);
-  st.raw('depth', rect(st.lo, o.base - 60, st.hi - st.lo, 64));
-  return { id: o.id, period: o.period, speed: o.speed, y0: o.yLo - 6, y1: o.base + 4, markup: st.markup(), still: o.still };
+  st.tone('facetLit', fill(ROCK.mid, 0.55));
+  st.tone('facetShade', fill(ROCK.dark, 0.45));
+  st.tone('haze', fill(tok('blue-100'), 0.26));
+  const rg = range(r, P, 6, [98, 138], [150, 176]);
+  silhouette(st, 'lit', rg, base);
+  faces(st, r, rg, base, { shade: 'shade', facetLit: 'facetLit', facetShade: 'facetShade' });
+  silhouette(st, 'haze', rg, base);
+  return { id: 'slopes-far', period: P, speed: 15, y0: 92, y1: base, markup: st.markup(), still: 260 };
 }
 
-const WATER_TOP = 188;
-const WATER_BOTTOM = 252;
+function nearSlope(): Layer {
+  // Near slope, rock-mid / dark, with scree fans and scrub at its foot.
+  const P = 1008;
+  const r = rngFrom(37);
+  const st = new Strip(P);
+  const base = WATER_TOP + 6;
+  st.def(`<linearGradient id="trd" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('black-alpha-2'), 0)}${stop(1, tok('black-alpha-24'))}</linearGradient>`);
+  st.tone('lit', fill(ROCK.mid));
+  st.tone('shade', fill(ROCK.dark));
+  st.tone('facetLit', fill(ROCK.light, 0.35));
+  st.tone('facetShade', fill(tok('black-alpha-20')));
+  st.tone('scree', fill(ROCK.scree, 0.8));
+  st.tone('screeShade', fill(ROCK.mid, 0.6));
+  st.tone('scrubA', fill(tok('teal-600'), 0.6));
+  st.tone('scrubB', fill(tok('green-700'), 0.6));
+  st.tone('scrubLit', fill(tok('green-400'), 0.3));
+  st.tone('depth', 'fill:url(#trd)');
+  st.tone('foot', fill(tok('teal-600'), 0.75));
+  const rg = range(r, P, 5, [128, 160], [172, 184]);
+  silhouette(st, 'lit', rg, base);
+  faces(st, r, rg, base, { shade: 'shade', facetLit: 'facetLit', facetShade: 'facetShade' });
+  // A few scree fans (apex up, spilling to the water) with a shaded half.
+  for (let x = r() * 150; x < P; x += between(r, 150, 260)) {
+    const h = between(r, 20, 36);
+    const hw = between(r, 24, 40);
+    st.item('scree', x - hw, x + hw, (dx) => poly([[x + dx, base - h], [x + hw + dx, base + 2], [x - hw + dx, base + 2]]));
+    st.item('screeShade', x - hw, x + hw, (dx) => poly([[x + dx, base - h], [x + hw + dx, base + 2], [x + hw * 0.15 + dx, base + 2]]));
+  }
+  // Olive scrub patches at the base of the slope.
+  for (let x = r() * 40; x < P; x += between(r, 40, 85)) {
+    const cy = base - between(r, 4, 26);
+    const parts = Array.from({ length: 4 }, () => [x + between(r, -14, 14), cy + between(r, -5, 5), between(r, 5, 10), between(r, 3.5, 6.5)] as const);
+    const key = r() < 0.55 ? 'scrubA' : 'scrubB';
+    st.item(key, x - 26, x + 26, (dx) => parts.map(([cx, cy2, rx, ry]) => ell(cx + dx, cy2, rx, ry)).join(''));
+    st.item('scrubLit', x - 26, x + 26, (dx) => parts.map(([cx, cy2, rx, ry]) => ell(cx + dx - rx * 0.25, cy2 - ry * 0.4, rx * 0.55, ry * 0.5)).join(''));
+  }
+  for (let x = 0; x < P; x += between(r, 9, 16)) {
+    const rx = between(r, 7, 12);
+    st.item('foot', x - rx, x + rx, (dx) => ell(x + dx, base - 1, rx, between(r, 3.5, 6)));
+  }
+  st.raw('depth', rect(st.lo, base - 50, st.hi - st.lo, 54));
+  return { id: 'slopes-near', period: P, speed: 24, y0: 122, y1: base + 4, markup: st.markup(), still: 330 };
+}
+
+// The river: a narrow mountain river seen from above, 48 px of 312 (15 %).
+const WATER_TOP = 190;
+const WATER_BOTTOM = 238;
 
 function water(): Layer {
   const P = 900;
   const r = rngFrom(41);
   const st = new Strip(P);
   st.def(
-    `<linearGradient id="trw" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('cyan-500'))}${stop(1, tok('teal-600'), 0.9)}</linearGradient>` +
-      `<linearGradient id="trm" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('white-alpha-50'))}${stop(0.55, tok('white-alpha-12'))}${stop(1, tok('white-alpha-2'))}</linearGradient>` +
-      `<linearGradient id="trs" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('black-alpha-32'))}${stop(1, tok('black-alpha-2'))}</linearGradient>`,
+    `<linearGradient id="trw" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('cyan-500'))}${stop(1, tok('teal-600'), 0.85)}</linearGradient>` +
+      `<linearGradient id="trm" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('white-alpha-50'))}${stop(0.6, tok('white-alpha-24'))}${stop(1, tok('white-alpha-12'))}</linearGradient>` +
+      `<linearGradient id="trs" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('black-alpha-50'))}${stop(1, tok('black-alpha-2'), 0)}</linearGradient>`,
   );
   st.tone('body', 'fill:url(#trw)');
   st.tone('milk', 'fill:url(#trm)');
   st.tone('bankShade', 'fill:url(#trs)');
   st.tone('light', fill(tok('white-alpha-24')));
-  st.tone('deep', fill(tok('teal-600'), 0.32));
-  st.tone('halo', fill(tok('white-alpha-64')));
-  st.tone('boulder', fill(ROCK.dark));
-  st.tone('boulderLit', fill(ROCK.mid));
+  st.tone('deep', fill(tok('teal-600'), 0.3));
+  st.tone('wash', fill(tok('white-alpha-64')), false);
+  st.tone('boulder', fill(tok('gray-700')));
+  st.tone('boulderLit', fill(tok('gray-500')));
+  st.tone('crescent', stroke(tok('white-alpha-90'), 1.5));
 
-  // Banks are a wavy line on the far side; the body reaches under the near bank layer.
-  const top = (x: number) => WATER_TOP + Math.sin((x / P) * Math.PI * 2 * 5 + 1) * 1.6 + Math.sin((x / P) * Math.PI * 2 * 11) * 0.9;
+  const top = (x: number) => WATER_TOP + Math.sin((x / P) * Math.PI * 2 * 5 + 1) * 1.2 + Math.sin((x / P) * Math.PI * 2 * 11) * 0.7;
   const pts: Array<[number, number]> = [[st.lo, WATER_BOTTOM + 4]];
   for (let x = st.lo; x <= st.hi; x += 6) pts.push([x, top(x)]);
   pts.push([st.hi, WATER_BOTTOM + 4]);
   const body = poly(pts);
   st.raw('body', body);
   st.raw('milk', body);
-  st.raw('bankShade', poly([[st.lo, WATER_TOP - 4], [st.hi, WATER_TOP - 4], [st.hi, WATER_TOP + 13], [st.lo, WATER_TOP + 13]]));
-
-  // Long streaks of current; nearer ones are longer and thicker.
-  for (let n = 0; n < 46; n++) {
-    const y = between(r, WATER_TOP + 8, WATER_BOTTOM - 4);
+  // Dark strip along the far bank: the cliff's shadow on the water.
+  st.raw('bankShade', poly([[st.lo, WATER_TOP - 4], [st.hi, WATER_TOP - 4], [st.hi, WATER_TOP + 14], [st.lo, WATER_TOP + 14]]));
+  // Long soft streaks of current.
+  for (let n = 0; n < 30; n++) {
+    const y = between(r, WATER_TOP + 8, WATER_BOTTOM - 3);
     const t = (y - WATER_TOP) / (WATER_BOTTOM - WATER_TOP);
-    const rx = between(r, 14, 46) * (0.55 + t);
-    const ry = between(r, 1.2, 2.6) * (0.6 + t * 1.1);
+    const rx = between(r, 14, 44) * (0.6 + t * 0.7);
+    const ry = between(r, 1, 2.2) * (0.6 + t);
     const x = r() * P;
-    st.item(r() < 0.6 ? 'light' : 'deep', x - rx, x + rx, (dx) => ell(x + dx, y, rx, ry));
+    st.item(r() < 0.65 ? 'light' : 'deep', x - rx, x + rx, (dx) => ell(x + dx, y, rx, ry));
   }
-  // Boulders with a foam collar.
-  for (const [x, y, rx] of [
-    [130, 214, 11],
-    [330, 232, 14],
-    [520, 206, 8],
-    [700, 238, 12],
-    [820, 220, 9],
-  ] as const) {
-    const ry = rx * 0.5;
-    st.item('halo', x - rx * 2, x + rx * 2.6, (dx) => ell(x + dx + rx * 0.5, y + 1.5, rx * 2, ry * 1.7));
-    st.item('boulder', x - rx, x + rx, (dx) => ell(x + dx, y, rx, ry));
-    st.item('boulderLit', x - rx, x + rx, (dx) => ell(x + dx - rx * 0.2, y - ry * 0.3, rx * 0.6, ry * 0.5));
+  // A few small half-submerged boulders; foam curls round their upstream (right) side.
+  for (const [x, y, rx] of [[150, 214, 6], [430, 226, 7.5], [690, 208, 5], [830, 222, 6]] as const) {
+    const ry = rx * 0.65;
+    const dome = (cx: number) => `M${f(cx - rx)} ${f(y)}A${f(rx)} ${f(ry)} 0 0 1 ${f(cx + rx)} ${f(y)}Z`;
+    st.item('boulder', x - rx, x + rx, (dx) => dome(x + dx));
+    st.item('boulderLit', x - rx, x + rx * 0.2, (dx) => `M${f(x - rx * 0.7 + dx)} ${f(y - 0.5)}A${f(rx * 0.7)} ${f(ry * 0.8)} 0 0 1 ${f(x + dx)} ${f(y - ry * 0.8)}L${f(x - rx * 0.1 + dx)} ${f(y - 0.5)}Z`);
+    st.item('crescent', x - rx, x + rx + 6, (dx) => `M${f(x + rx * 0.1 + dx)} ${f(y - ry - 1.6)}A${f(rx + 2.4)} ${f(ry + 2.2)} 0 0 1 ${f(x + rx + 2.6 + dx)} ${f(y + 0.4)}`);
+    st.item('wash', x - rx - 3, x + rx + 8, (dx) => `M${f(x - rx - 3 + dx)} ${f(y + 0.6)}Q${f(x + dx)} ${f(y - 1.2)} ${f(x + rx + 8 + dx)} ${f(y + 0.6)}Q${f(x + dx)} ${f(y + 2.4)} ${f(x - rx - 3 + dx)} ${f(y + 0.6)}Z`);
   }
   return { id: 'water', period: P, speed: 45, y0: WATER_TOP - 6, y1: WATER_BOTTOM + 4, markup: st.markup(), still: 60 };
 }
 
 function foam(): Layer {
+  // Rapids: elongated white streaks of three lengths, flowing faster than the banks.
   const P = 780;
   const r = rngFrom(53);
   const st = new Strip(P);
   st.tone('soft', fill(tok('white-alpha-64')));
   st.tone('strong', fill(tok('white-alpha-90')));
   const lens = (x: number, y: number, len: number, h: number) =>
-    `M${f(x)} ${f(y)}Q${f(x + len / 2)} ${f(y - h)} ${f(x + len)} ${f(y)}Q${f(x + len / 2)} ${f(y + h * 0.45)} ${f(x)} ${f(y)}Z`;
-  for (let n = 0; n < 54; n++) {
-    const y = WATER_TOP + 8 + 56 * Math.pow(r(), 0.85);
+    `M${f(x)} ${f(y)}Q${f(x + len / 2)} ${f(y - h)} ${f(x + len)} ${f(y)}Q${f(x + len / 2)} ${f(y + h * 0.5)} ${f(x)} ${f(y)}Z`;
+  const LENGTHS = [16, 34, 62];
+  for (let n = 0; n < 44; n++) {
+    const y = WATER_TOP + 9 + (WATER_BOTTOM - WATER_TOP - 13) * Math.pow(r(), 0.9);
     const t = (y - WATER_TOP) / (WATER_BOTTOM - WATER_TOP);
-    const len = between(r, 12, 36) * (0.55 + t);
-    const h = between(r, 1.6, 3.4) * (0.6 + t);
+    const len = LENGTHS[Math.floor(r() * 3)]! * (0.75 + t * 0.4);
+    const h = between(r, 1.4, 2.4) * (0.7 + t * 0.6);
     const x = r() * P;
-    st.item(t > 0.5 && r() < 0.6 ? 'strong' : 'soft', x, x + len, (dx) => lens(x + dx, y, len, h));
-  }
-  // White-water: clusters of overlapping crests near the bank.
-  for (const x of [90, 300, 470, 640]) {
-    const y = between(r, 224, 244);
-    const crests = Array.from({ length: 6 }, (_, k) => ({ dx: k * 11, dy: (k % 3) * 3.4 - 3, len: between(r, 22, 40), h: between(r, 3.5, 5.5) }));
-    st.item('strong', x - 30, x + 80, (dx) => crests.map((c) => lens(x + c.dx + dx, y + c.dy, c.len, c.h)).join(''));
+    st.item(len > 30 && r() < 0.6 ? 'strong' : 'soft', x, x + len, (dx) => lens(x + dx, y, len, h));
   }
   return { id: 'foam', period: P, speed: 62, y0: WATER_TOP, y1: WATER_BOTTOM, markup: st.markup(), still: 180 };
 }
@@ -456,65 +438,92 @@ function glints(id: string, seed: number, P: number, speed: number, pulse: { dur
   return { id, period: P, speed, y0: WATER_TOP, y1: WATER_BOTTOM, markup: st.markup(), still: 90, pulse };
 }
 
+
 function nearBank(): Layer {
+  // A thin guard rail, a slim quiet road, and a grassy embankment with scrub.
   const P = 720;
   const r = rngFrom(67);
   const st = new Strip(P);
   const BOTTOM = GLASS_H + PAD;
+  const RAIL = WATER_BOTTOM - 6; // posts stand here
+  const ROAD = RAIL + 12;
+  st.def(`<linearGradient id="trg" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('green-700'), 0)}${stop(1, tok('teal-600'), 0.92)}</linearGradient>`);
   st.tone('shrubA', fill(tok('teal-600'), 0.85));
   st.tone('shrubB', fill(tok('green-700'), 0.8));
   st.tone('post', fill(tok('gray-500')));
-  st.tone('postLit', fill(tok('gray-300')));
   st.tone('rail', fill(tok('gray-250')));
   st.tone('railShade', fill(tok('gray-400')));
-  st.tone('railLit', fill(tok('white-alpha-90')));
-  st.tone('road', fill(tok('gray-700')));
-  st.tone('roadEdge', fill(tok('white-alpha-50')));
-  st.tone('dash', fill(tok('white-alpha-75')));
-  st.tone('gravel', fill(ROCK.mid));
-  st.tone('stoneLit', fill(ROCK.scree, 0.9));
-  st.tone('stoneDark', fill(ROCK.dark, 0.7));
-  st.tone('bushA', fill(tok('green-700')));
-  st.tone('bushB', fill(tok('teal-600')));
-  st.tone('bushDark', fill(tok('gray-900'), 0.28));
+  st.tone('railLit', fill(tok('white-alpha-75')));
+  st.tone('road', fill(tok('gray-400')));
+  st.tone('roadEdge', fill(tok('white-alpha-24')));
+  st.tone('dash', fill(tok('white-alpha-50')));
+  st.tone('grass', fill(tok('green-700')));
+  st.tone('grassLit', fill(tok('green-400'), 0.55));
+  st.tone('grassDeep', 'fill:url(#trg)');
+  st.tone('tuft', fill(tok('green-400'), 0.7));
+  st.tone('tuftDark', fill(tok('teal-600'), 0.8));
+  st.tone('scrubDark', fill(tok('teal-600'), 0.9));
+  st.tone('scrubMid', fill(tok('green-700')));
+  st.tone('scrubLit', fill(tok('green-400'), 0.7));
+  st.tone('pebble', fill(ROCK.scree, 0.85));
 
   // Greenery on the water side of the barrier.
-  for (let x = 0; x < P; x += between(r, 10, 22)) {
-    const rx = between(r, 7, 14);
-    const ry = between(r, 4, 8);
-    const cy = 240 - between(r, 0, 3);
+  for (let x = 0; x < P; x += between(r, 12, 24)) {
+    const rx = between(r, 6, 12);
+    const ry = between(r, 3, 6);
+    const cy = RAIL + 1 - between(r, 0, 2);
     st.item(r() < 0.5 ? 'shrubA' : 'shrubB', x - rx, x + rx, (dx) => ell(x + dx, cy, rx, ry));
   }
-  // Guard-rail: posts every 45 px (16 per loop), a W-beam on top of them.
+  // Thin guard-rail: slim posts every 45 px (16 per loop) and a narrow W-beam.
   for (let i = 0; i < P / 45; i++) {
     const x = 10 + i * 45;
-    st.item('post', x, x + 4, (dx) => rect(x + dx, 236, 4, 19));
-    st.item('postLit', x, x + 1.4, (dx) => rect(x + dx, 236, 1.4, 19));
+    st.item('post', x, x + 2.4, (dx) => rect(x + dx, RAIL, 2.4, 11));
   }
-  st.raw('rail', rect(st.lo, 237, st.hi - st.lo, 9));
-  st.raw('railShade', rect(st.lo, 242.5, st.hi - st.lo, 3.5));
-  st.raw('railLit', rect(st.lo, 237, st.hi - st.lo, 1.6));
-  // Road, its edge line and the dashed centre line.
-  st.raw('road', rect(st.lo, 254, st.hi - st.lo, 23));
-  st.raw('roadEdge', rect(st.lo, 256, st.hi - st.lo, 1.5));
-  for (let x = 0; x < P; x += 48) st.item('dash', x, x + 22, (dx) => rect(x + dx, 266, 22, 1.8));
-  // Gravel shoulder with stones.
-  st.raw('gravel', rect(st.lo, 277, st.hi - st.lo, BOTTOM - 277));
-  for (let n = 0; n < 90; n++) {
+  st.raw('rail', rect(st.lo, RAIL + 0.5, st.hi - st.lo, 4.5));
+  st.raw('railShade', rect(st.lo, RAIL + 3.4, st.hi - st.lo, 1.6));
+  st.raw('railLit', rect(st.lo, RAIL + 0.5, st.hi - st.lo, 1));
+  // Slim, quiet road.
+  st.raw('road', rect(st.lo, ROAD, st.hi - st.lo, 13));
+  st.raw('roadEdge', rect(st.lo, ROAD + 1.2, st.hi - st.lo, 1));
+  for (let x = 0; x < P; x += 48) st.item('dash', x, x + 18, (dx) => rect(x + dx, ROAD + 6.4, 18, 1.2));
+
+  // Grassy embankment: a wavy edge with a lit band, darker greens below.
+  const EDGE = ROAD + 12;
+  const edge = (x: number) => EDGE + Math.sin((x / P) * Math.PI * 2 * 7) * 2.2 + Math.sin((x / P) * Math.PI * 2 * 17 + 1) * 1.3;
+  const body: Array<[number, number]> = [[st.lo, BOTTOM]];
+  const lit: Array<[number, number]> = [];
+  for (let x = st.lo; x <= st.hi; x += 6) {
+    body.push([x, edge(x)]);
+    lit.push([x, edge(x)]);
+  }
+  body.push([st.hi, BOTTOM]);
+  st.raw('grass', poly(body));
+  st.raw('grassLit', poly([...lit, ...[...lit].reverse().map(([x, y]) => [x, y + 7] as [number, number])]));
+  st.raw('grassDeep', rect(st.lo, EDGE + 2, st.hi - st.lo, BOTTOM - EDGE - 2));
+  // Grass tufts along the edge.
+  for (let x = 0; x < P; x += between(r, 7, 14)) {
+    const h = between(r, 2, 5);
+    const w = between(r, 2, 3.4);
+    const y = edge(x) + 1;
+    st.item(r() < 0.65 ? 'tuft' : 'tuftDark', x - w, x + w, (dx) => poly([[x + dx, y - h], [x + w + dx, y + 1], [x - w + dx, y + 1]]));
+  }
+  // Scrub: dark base, mid dome, lit top.
+  for (let x = r() * 40; x < P; x += between(r, 60, 120)) {
+    const w = between(r, 12, 22);
+    const cy = between(r, EDGE + 12, EDGE + 30);
+    const parts = Array.from({ length: 4 }, (_, k) => [x + (k - 1.5) * w * 0.5 + between(r, -2, 2), cy - (k === 1 || k === 2 ? 4 : 0), w * 0.5, w * 0.38] as const);
+    st.item('scrubDark', x - w * 1.4, x + w * 1.4, (dx) => parts.map(([cx, cy2, rx, ry]) => ell(cx + dx, cy2 + 2, rx, ry)).join(''));
+    st.item('scrubMid', x - w * 1.4, x + w * 1.4, (dx) => parts.map(([cx, cy2, rx, ry]) => ell(cx + dx, cy2, rx * 0.9, ry * 0.9)).join(''));
+    st.item('scrubLit', x - w * 1.4, x + w * 1.4, (dx) => parts.map(([cx, cy2, rx, ry]) => ell(cx + dx - rx * 0.2, cy2 - ry * 0.45, rx * 0.5, ry * 0.4)).join(''));
+  }
+  // A few pebbles only.
+  for (let n = 0; n < 12; n++) {
     const x = r() * P;
-    const y = between(r, 280, BOTTOM - 2);
-    const rx = between(r, 1.4, 3.6);
-    st.item(r() < 0.5 ? 'stoneLit' : 'stoneDark', x - rx, x + rx, (dx) => ell(x + dx, y, rx, rx * 0.55));
+    const y = between(r, EDGE + 16, BOTTOM - 3);
+    const rx = between(r, 1.2, 2.6);
+    st.item('pebble', x - rx, x + rx, (dx) => ell(x + dx, y, rx, rx * 0.55));
   }
-  // Small bushes on the shoulder.
-  for (const x of [70, 210, 330, 470, 600]) {
-    const w = between(r, 14, 22);
-    const cy = between(r, 286, 296);
-    const parts = Array.from({ length: 3 }, (_, k) => [x + (k - 1) * w * 0.55, cy - (k === 1 ? 5 : 0), w * 0.6, w * 0.42] as const);
-    st.item(r() < 0.5 ? 'bushA' : 'bushB', x - w * 1.3, x + w * 1.3, (dx) => parts.map(([cx, cy2, rx, ry]) => ell(cx + dx, cy2, rx, ry)).join(''));
-    st.item('bushDark', x - w * 1.3, x + w * 1.3, (dx) => parts.map(([cx, cy2, rx, ry]) => ell(cx + dx, cy2 + ry * 0.45, rx * 0.9, ry * 0.5)).join(''));
-  }
-  return { id: 'bank', period: P, speed: 90, y0: 226, y1: BOTTOM, markup: st.markup(), still: 150 };
+  return { id: 'bank', period: P, speed: 90, y0: RAIL - 6, y1: BOTTOM, markup: st.markup(), still: 150 };
 }
 
 function foreground(): Layer {
@@ -587,12 +596,14 @@ function foreground(): Layer {
 }
 
 /** The whole scene, back to front. Deterministic: same markup on every call. */
+
+/** The whole scene, back to front. Deterministic: same markup on every call. */
 export function buildScene(): Layer[] {
   return [
     clouds(),
     ridges(),
-    slopes({ id: 'slopes-far', seed: 31, period: 1200, step: 40, every: 3, yLo: 44, yHi: 112, base: 186, speed: 15, haze: 0.34, detail: false, still: 260 }),
-    slopes({ id: 'slopes-near', seed: 37, period: 1008, step: 36, every: 4, yLo: 74, yHi: 134, base: 192, speed: 24, haze: 0, detail: true, still: 330 }),
+    middle(),
+    nearSlope(),
     water(),
     foam(),
     glints('glints-a', 91, 840, 52, { dur: 2.4, delay: 0 }),

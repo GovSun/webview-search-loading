@@ -161,7 +161,16 @@
   width: calc(var(--gw) + var(--pad) * 2);
   height: calc(var(--gh) + var(--pad) * 2);
   overflow: hidden;
-  background: linear-gradient(
+  /* A soft pale sun: a white disc in a faint yellow halo, fixed in the sky. */
+  background:
+    radial-gradient(
+      circle at 76% 17%,
+      var(--color-base-white-alpha-88) 0 11px,
+      var(--color-base-yellow-50) 12px,
+      var(--color-base-white-alpha-24) 24px,
+      transparent 46px
+    ),
+    linear-gradient(
     180deg,
     var(--color-base-blue-400) 0%,
     var(--color-base-blue-100) 46%,
