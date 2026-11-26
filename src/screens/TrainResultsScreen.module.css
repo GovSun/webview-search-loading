@@ -24,17 +24,22 @@
   background-color: var(--nav-bg-default);
 }
 
+/* Same placement as the airplane screen (.stage in SearchLoadingScreen.module.css): the loader block
+   sits with a 170 : 291 split of the free space above and below it, 152 px wide, 16 px to the text. */
 .results {
   display: grid;
   flex: 1 1 auto;
-  place-items: center;
+  grid-template-rows: minmax(0, 170fr) auto minmax(0, 291fr);
+  justify-items: center;
   min-height: 0;
   padding-bottom: var(--safe-bottom);
 }
 
 .loader {
+  grid-row: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--spacing-lg);
+  gap: 16px;
+  width: 152px;
 }

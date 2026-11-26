@@ -14,6 +14,14 @@
   flex-shrink: 0;
   width: 156px;
   height: 216px;
+  /* shown at the porthole's height (148 × 1.2 = 177.6 px): 128 × 178, same visual size as PlaneWindow */
+  zoom: 0.8222;
+  /* Boom Gorge rock: ochre and rust-brown slopes, a warm haze on the far ridges. DS warm tokens mixed
+     into DS greys; plain greys where color-mix is missing. */
+  --train-rock-lit: var(--color-base-gray-300);
+  --train-rock-shade: var(--color-base-gray-500);
+  --train-far-lit: var(--color-base-gray-100);
+  --train-far-shade: var(--color-base-gray-250);
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
@@ -51,7 +59,7 @@
   isolation: isolate;
   transform: translateZ(0);
   -webkit-mask-image: -webkit-radial-gradient(white, black);
-  background: var(--color-bg-accent-subtle);
+  background: var(--color-base-blue-400);
 }
 
 /* ---- the scene ---- */
@@ -68,7 +76,8 @@
   overflow: hidden;
   transform-origin: 0 0;
   transform: translate(-3.4px, -3.4px) scale(0.5705);
-  background: linear-gradient(180deg, var(--color-bg-accent-subtle) 0%, var(--color-bg-surface) 80%);
+  /* daytime sky like the porthole's: saturated DS blue at the top, light at the horizon */
+  background: linear-gradient(180deg, var(--color-base-blue-500) 0%, var(--color-base-blue-400) 35%, var(--color-base-blue-100) 85%);
 }
 
 .layer {
@@ -124,5 +133,14 @@
   .layer {
     animation: none;
     transform: translate3d(calc(var(--still) * -1), 0, 0);
+  }
+}
+
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .root {
+    --train-rock-lit: color-mix(in srgb, var(--color-base-amber-500) 42%, var(--color-base-gray-300));
+    --train-rock-shade: color-mix(in srgb, var(--color-base-orange-900) 55%, var(--color-base-gray-500));
+    --train-far-lit: color-mix(in srgb, var(--color-base-orange-50) 70%, var(--color-base-gray-100));
+    --train-far-shade: color-mix(in srgb, var(--color-base-amber-500) 22%, var(--color-base-gray-300));
   }
 }

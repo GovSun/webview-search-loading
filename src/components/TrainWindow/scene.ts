@@ -234,8 +234,8 @@ function farRange(): Layer {
   const r = rngFrom(23);
   const st = new Strip(P);
   const base = 214;
-  st.tone('shade', fill(tok('gray-150')));
-  st.tone('lit', fill(tok('blue-100')));
+  st.tone('shade', fill('var(--train-far-shade)'));
+  st.tone('lit', fill('var(--train-far-lit)'));
   st.tone('snow', fill(tok('gray-0')));
   const rg = range(r, P, 6, [92, 120], [158, 176]);
   silhouette(st, 'shade', rg, base, 18);
@@ -249,8 +249,8 @@ function nearRange(): Layer {
   const r = rngFrom(31);
   const st = new Strip(P);
   const base = 214;
-  st.tone('shade', fill(tok('gray-250')));
-  st.tone('lit', fill(tok('gray-200')));
+  st.tone('shade', fill('var(--train-rock-shade)'));
+  st.tone('lit', fill('var(--train-rock-lit)'));
   const rg = range(r, P, 7, [136, 164], [188, 202]);
   silhouette(st, 'shade', rg, base, 22);
   litFaces(st, r, rg, base, 22, 'lit');
@@ -266,10 +266,10 @@ function water(): Layer {
   const r = rngFrom(41);
   const st = new Strip(P);
   st.def(
-    `<linearGradient id="trw" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('blue-400'), 0.34)}${stop(1, 'var(--color-bg-accent)', 0.2)}</linearGradient>` +
+    `<linearGradient id="trw" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('blue-500'), 0.45)}${stop(1, 'var(--color-bg-accent)', 0.55)}</linearGradient>` +
       `<linearGradient id="trs" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('black-alpha-8'))}${stop(1, tok('black-alpha-2'), 0)}</linearGradient>`,
   );
-  st.tone('base', fill(tok('blue-100')));
+  st.tone('base', fill(tok('blue-500')));
   st.tone('tint', 'fill:url(#trw)');
   st.tone('bankShade', 'fill:url(#trs)');
   st.tone('light', fill(tok('white-alpha-64')));
@@ -316,11 +316,11 @@ function nearBank(): Layer {
   const st = new Strip(P);
   const BOTTOM = GLASS_H + PAD;
   const EDGE = WATER_BOTTOM + 6;
-  st.def(`<linearGradient id="trg" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('green-400'), 0.04)}${stop(1, tok('green-400'), 0.3)}</linearGradient>`);
-  st.tone('grass', fill('var(--color-bg-success-subtle)'));
+  st.def(`<linearGradient id="trg" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('green-600'), 0.1)}${stop(1, tok('green-700'), 0.55)}</linearGradient>`);
+  st.tone('grass', fill(tok('green-400')));
   st.tone('deep', 'fill:url(#trg)');
-  st.tone('bump', fill(tok('green-400'), 0.2));
-  st.tone('blade', fill(tok('green-400'), 0.28));
+  st.tone('bump', fill(tok('green-600'), 0.45));
+  st.tone('blade', fill(tok('green-700'), 0.5));
   const edge = (x: number) => EDGE + Math.sin((x / P) * Math.PI * 2 * 6) * 2 + Math.sin((x / P) * Math.PI * 2 * 15 + 1) * 1;
   const pts: Pt[] = [[st.lo, BOTTOM]];
   for (let x = st.lo; x <= st.hi; x += 6) pts.push([x, edge(x)]);
@@ -349,13 +349,13 @@ function track(): Layer {
   const TOP = 266;
   const BOTTOM = GLASS_H + PAD;
   st.def(
-    `<linearGradient id="trt" x1="0" y1="0" x2="1" y2="0">${stop(0, tok('gray-250'), 0)}${stop(0.3, tok('gray-250'), 0.55)}${stop(0.5, tok('gray-250'), 1)}${stop(0.7, tok('gray-250'), 0.55)}${stop(1, tok('gray-250'), 0)}</linearGradient>`,
+    `<linearGradient id="trt" x1="0" y1="0" x2="1" y2="0">${stop(0, tok('gray-500'), 0)}${stop(0.3, tok('gray-500'), 0.55)}${stop(0.5, tok('gray-500'), 1)}${stop(0.7, tok('gray-500'), 0.55)}${stop(1, tok('gray-500'), 0)}</linearGradient>`,
   );
-  st.tone('ballast', fill(tok('gray-100')));
-  st.tone('edge', fill(tok('gray-150')));
+  st.tone('ballast', fill(tok('gray-250')));
+  st.tone('edge', fill(tok('gray-400')));
   st.tone('sleeper', '', true);
-  st.tone('rail', fill(tok('gray-400')));
-  st.tone('railLit', fill(tok('gray-300')));
+  st.tone('rail', fill(tok('gray-700')));
+  st.tone('railLit', fill(tok('gray-400')));
   st.raw('ballast', poly([[st.lo, TOP], [st.hi, TOP], [st.hi, BOTTOM], [st.lo, BOTTOM]]));
   st.raw('edge', poly([[st.lo, TOP], [st.hi, TOP], [st.hi, TOP + 3], [st.lo, TOP + 3]]));
   // 20 sleepers a loop, 40 px apart; they are a little longer than the gauge.
@@ -388,11 +388,11 @@ function foreground(): Layer {
     at += s;
   }
   st.def(
-    `<linearGradient id="trp" x1="0" y1="0" x2="1" y2="0">${stop(0, tok('gray-400'), 0)}${stop(0.3, tok('gray-400'), 0.45)}${stop(0.5, tok('gray-400'), 0.9)}${stop(0.7, tok('gray-400'), 0.45)}${stop(1, tok('gray-400'), 0)}</linearGradient>` +
+    `<linearGradient id="trp" x1="0" y1="0" x2="1" y2="0">${stop(0, tok('gray-600'), 0)}${stop(0.3, tok('gray-600'), 0.45)}${stop(0.5, tok('gray-600'), 0.9)}${stop(0.7, tok('gray-600'), 0.45)}${stop(1, tok('gray-600'), 0)}</linearGradient>` +
       `<linearGradient id="trc" x1="0" y1="0" x2="1" y2="0">${stop(0, tok('black-alpha-2'), 0)}${stop(0.5, tok('black-alpha-5'))}${stop(1, tok('black-alpha-2'), 0)}</linearGradient>`,
   );
   st.tone('cast', '', true);
-  st.tone('wire', stroke(tok('gray-300'), 1.1));
+  st.tone('wire', stroke(tok('gray-500'), 1.1));
   st.tone('pole', '', true);
   // The mast's faint shadow crosses the glass: a brief dip of light.
   for (const x of poles) st.item('cast', x - 44, x + 44, (dx) => column(x - 44 + dx, TOP, 88, BOTTOM - TOP, 'trc'));
