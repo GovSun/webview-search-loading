@@ -41,6 +41,7 @@ export function TrainWindow() {
       <div className={s.frame}>
         <div className={s.gasket}>
           <div className={s.glass}>
+            <div className={s.ride}>
             <div className={s.scene}>
               {layers.map((l) => {
                 const w = l.period + GLASS_W + 2 * PAD;
@@ -66,6 +67,7 @@ export function TrainWindow() {
                   />
                 );
               })}
+            </div>
             </div>
             <div className={s.reflection} />
             <div className={s.innerShadow} />

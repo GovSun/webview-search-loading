@@ -18,10 +18,12 @@
   zoom: 0.8222;
   /* Boom Gorge rock: ochre and rust-brown slopes, a warm haze on the far ridges. DS warm tokens mixed
      into DS greys; plain greys where color-mix is missing. */
-  --train-rock-lit: var(--color-base-gray-300);
-  --train-rock-shade: var(--color-base-gray-500);
-  --train-far-lit: var(--color-base-gray-100);
-  --train-far-shade: var(--color-base-gray-250);
+  --train-rock-lit: var(--color-base-gray-200);
+  --train-rock-shade: var(--color-base-gray-400);
+  --train-far-lit: var(--color-base-blue-50);
+  --train-far-shade: var(--color-base-blue-100);
+  --train-water: var(--color-base-blue-400);
+  --train-bank: var(--color-base-green-400);
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
@@ -32,11 +34,12 @@
   position: absolute;
   inset: 0;
   border-radius: 48px;
-  background: linear-gradient(180deg, var(--color-base-gray-50), var(--color-base-gray-100));
+  /* the porthole's own materials (assets/window/frame.svg): warm light plastic, same drop shadow */
+  background: linear-gradient(180deg, #f9f6f2 0%, #ece6e1 45%, #d8d0c9 100%);
   box-shadow:
-    var(--shadow-raised),
-    0 0 0 1px var(--color-base-gray-150),
-    inset 0 1px 0 var(--color-base-gray-0);
+    inset 0 0 0 0.6px #b3aaa4,
+    inset 0 1.5px 0 #fff;
+  filter: drop-shadow(0 0.9px 3px rgba(77, 61, 56, 0.42));
 }
 
 /* The step between ring and glass: a thin darker line with a soft lit edge below it. */
@@ -45,7 +48,8 @@
   inset: 17px;
   padding: 2px;
   border-radius: 31px; /* frame 48 − 17 */
-  background: linear-gradient(180deg, var(--color-base-gray-250), var(--color-base-gray-200));
+  /* the porthole's rim tones (assets/window/rim.svg) */
+  background: linear-gradient(180deg, #cdc4ba, #e6e1db);
   box-shadow: 0 1px 0 var(--color-base-white-alpha-75);
 }
 
@@ -59,7 +63,7 @@
   isolation: isolate;
   transform: translateZ(0);
   -webkit-mask-image: -webkit-radial-gradient(white, black);
-  background: var(--color-base-blue-400);
+  background: #62aef8;
 }
 
 /* ---- the scene ---- */
@@ -76,8 +80,8 @@
   overflow: hidden;
   transform-origin: 0 0;
   transform: translate(-3.4px, -3.4px) scale(0.5705);
-  /* daytime sky like the porthole's: saturated DS blue at the top, light at the horizon */
-  background: linear-gradient(180deg, var(--color-base-blue-500) 0%, var(--color-base-blue-400) 35%, var(--color-base-blue-100) 85%);
+  /* the airplane sky (SKY_STOPS in cloudSky.ts), compressed so it turns light at the ridge line */
+  background: linear-gradient(to bottom, #4596f0 0%, #62aef8 30%, #86c1fa 46%, #b9dbfc 56%, #edf5fe 66%);
 }
 
 .layer {
@@ -98,6 +102,23 @@
   }
 }
 
+/* The car rides like the airplane wing: 2 s each way on a sine, a hair of tilt. */
+.ride {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  animation: train-ride 2s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+}
+
+@keyframes train-ride {
+  from {
+    transform: translateY(1.4px) rotate(-0.25deg);
+  }
+  to {
+    transform: translateY(-1.4px) rotate(0.25deg);
+  }
+}
+
 /* Over the glass: one soft diagonal reflection and a faint inner shadow (no grain: clean flat look). */
 .reflection,
 .innerShadow {
@@ -109,8 +130,8 @@
   background: linear-gradient(
     105deg,
     transparent 30%,
-    var(--color-base-white-alpha-24) 40%,
-    var(--color-base-white-alpha-8) 48%,
+    var(--color-base-white-alpha-12) 40%,
+    var(--color-base-white-alpha-4) 48%,
     transparent 56%
   );
 }
@@ -130,6 +151,9 @@
 
 /* ---- reduced motion: one composed still frame ---- */
 @media (prefers-reduced-motion: reduce) {
+  .ride {
+    animation: none;
+  }
   .layer {
     animation: none;
     transform: translate3d(calc(var(--still) * -1), 0, 0);
@@ -138,9 +162,10 @@
 
 @supports (color: color-mix(in srgb, red 50%, blue)) {
   .root {
-    --train-rock-lit: color-mix(in srgb, var(--color-base-amber-500) 42%, var(--color-base-gray-300));
-    --train-rock-shade: color-mix(in srgb, var(--color-base-orange-900) 55%, var(--color-base-gray-500));
-    --train-far-lit: color-mix(in srgb, var(--color-base-orange-50) 70%, var(--color-base-gray-100));
-    --train-far-shade: color-mix(in srgb, var(--color-base-amber-500) 22%, var(--color-base-gray-300));
+    /* Boom Gorge rock, muted: a little DS amber / orange in DS greys */
+    --train-rock-lit: color-mix(in srgb, var(--color-base-amber-500) 16%, var(--color-base-gray-100));
+    --train-rock-shade: color-mix(in srgb, var(--color-base-orange-900) 18%, var(--color-base-gray-300));
+    --train-water: color-mix(in srgb, var(--color-base-blue-400) 70%, var(--color-base-gray-0));
+    --train-bank: color-mix(in srgb, var(--color-base-green-400) 45%, var(--color-base-gray-150));
   }
 }

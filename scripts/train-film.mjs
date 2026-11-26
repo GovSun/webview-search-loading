@@ -57,7 +57,7 @@ async function open(ctxOpts = {}) {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => failures.push(`page error: ${e.message}`));
   await page.goto(`${BASE}?mode=train`);
-  await page.waitForSelector('[data-train] svg[data-layer="foreground"]');
+  await page.waitForSelector('[data-train] svg[data-layer="track"]');
   await page.evaluate(() => document.fonts.ready);
   return { ctx, page };
 }
@@ -114,10 +114,10 @@ const wallBox = (page) => page.evaluate(() => {
     const tick = (n) => { window.__dt.push(n - last); last = n; requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   });
-  const before = { fg: await layerX(page, 'foreground'), near: await layerX(page, 'bank'), water: await layerX(page, 'water') };
+  const before = { fg: await layerX(page, 'track'), near: await layerX(page, 'slopes'), water: await layerX(page, 'water') };
   const wb0 = await wallBox(page);
   await page.waitForTimeout(SAMPLE_MS);
-  const after = { fg: await layerX(page, 'foreground'), near: await layerX(page, 'bank'), water: await layerX(page, 'water') };
+  const after = { fg: await layerX(page, 'track'), near: await layerX(page, 'slopes'), water: await layerX(page, 'water') };
   const wb1 = await wallBox(page);
   const { long, dt } = await page.evaluate(() => ({ long: window.__long, dt: window.__dt.slice(2) }));
   const sorted = [...dt].sort((a, b) => a - b);
@@ -147,9 +147,9 @@ const wallBox = (page) => page.evaluate(() => {
   });
   await page.waitForTimeout(150); // let the pause reach the compositor
   const hidden = await state();
-  const h0 = await layerX(page, 'foreground');
+  const h0 = await layerX(page, 'track');
   await page.waitForTimeout(400);
-  const h1 = await layerX(page, 'foreground');
+  const h1 = await layerX(page, 'track');
   check(hidden.paused && hidden.attr === 'true', 'visibilitychange (hidden): all layer animations paused');
   check(h0 === h1, 'paused scene does not move');
   await page.evaluate(() => {
@@ -157,9 +157,9 @@ const wallBox = (page) => page.evaluate(() => {
     document.dispatchEvent(new Event('visibilitychange'));
   });
   const shown = await state();
-  const s0 = await layerX(page, 'foreground');
+  const s0 = await layerX(page, 'track');
   await page.waitForTimeout(300);
-  check(shown.running && (await layerX(page, 'foreground')) !== s0, 'visibilitychange (visible): animations resume');
+  check(shown.running && (await layerX(page, 'track')) !== s0, 'visibilitychange (visible): animations resume');
 
   // Off-screen: IntersectionObserver reports the window gone.
   await page.evaluate(() => { document.querySelector('[data-train]').style.display = 'none'; });
@@ -173,9 +173,9 @@ const wallBox = (page) => page.evaluate(() => {
   const { ctx, page } = await open({ reducedMotion: 'reduce' });
   await page.waitForTimeout(500);
   const n = await page.evaluate(() => document.getAnimations().length);
-  const a = await layerX(page, 'foreground');
+  const a = await layerX(page, 'track');
   await page.waitForTimeout(500);
-  check(n === 0 && a === (await layerX(page, 'foreground')), `prefers-reduced-motion: no animations (${n}), scene static`);
+  check(n === 0 && a === (await layerX(page, 'track')), `prefers-reduced-motion: no animations (${n}), scene static`);
   await page.screenshot({ path: `${OUT}/train.reduced.png` });
   await ctx.close();
 }
