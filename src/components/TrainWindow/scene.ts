@@ -8,14 +8,14 @@
  * a data-URI background, because the fills are DS variables (`var(--color-base-*)`) and a
  * background image cannot read CSS variables.
  *
- * Coordinates are scene pixels (0,0 = glass top-left, 512 × 312, the landscape glass at 1 / 0.5508); the component scales the whole scene to the glass. The scene is drawn PAD px larger on
+ * Coordinates are scene pixels (0,0 = glass top-left, 207 × 312, the portrait glass at 1 / 0.5705); the component scales the whole scene to the glass. The scene is drawn PAD px larger on
  * every side, so no edge ever shows at the glass border.
  *
  * Winding: every polygon is clockwise on screen and every ellipse uses sweep 1 (clockwise), so
  * overlapping sub-paths of one tone never cancel under the non-zero rule.
  */
 
-export const GLASS_W = 512;
+export const GLASS_W = 207;
 export const GLASS_H = 312;
 export const PAD = 6;
 
@@ -237,9 +237,9 @@ function farRange(): Layer {
   st.tone('shade', fill(tok('gray-150')));
   st.tone('lit', fill(tok('blue-100')));
   st.tone('snow', fill(tok('gray-0')));
-  const rg = range(r, P, 4, [108, 130], [160, 176]);
+  const rg = range(r, P, 6, [92, 120], [158, 176]);
   silhouette(st, 'shade', rg, base, 18);
-  litFaces(st, r, rg, base, 18, 'lit', { key: 'snow', below: 124 });
+  litFaces(st, r, rg, base, 18, 'lit', { key: 'snow', below: 112 });
   return { id: 'ridges', period: P, speed: 8, y0: 102, y1: base, markup: st.markup(), still: 140 };
 }
 
@@ -251,7 +251,7 @@ function nearRange(): Layer {
   const base = 214;
   st.tone('shade', fill(tok('gray-250')));
   st.tone('lit', fill(tok('gray-200')));
-  const rg = range(r, P, 5, [146, 172], [188, 202]);
+  const rg = range(r, P, 7, [136, 164], [188, 202]);
   silhouette(st, 'shade', rg, base, 22);
   litFaces(st, r, rg, base, 22, 'lit');
   return { id: 'slopes-far', period: P, speed: 18, y0: 140, y1: base, markup: st.markup(), still: 300 };

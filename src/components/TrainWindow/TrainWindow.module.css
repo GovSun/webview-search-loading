@@ -1,47 +1,44 @@
 /*
- * Train window «Боомское ущелье»: a landscape passenger-car window, 300 × 190 css px at the design
- * width (393). Thin flat frame (7 px) with well-rounded corners (radius 30, gasket and glass
- * concentric: 23 and 21) and a soft DS shadow, a 2 px rubber gasket line round the glass, a
- * mullion at 23 % of the height with a small fold-down transom above it, a slim ledge under the
- * window. No blind and no curtain: the glass is open from the first frame. Every colour is a DS
- * token as it is, no mixing.
+ * Train window «Боомское ущелье»: the portrait rounded window of a train-car wall, 156 × 216 css px.
+ * A thick frame ring (17 px, 11 % of the width) with very large corners (radius 48, 31 % of the
+ * width) and straight sides, a 2 px darker recess line between ring and glass (concentric: 31), the
+ * glass (118 × 178, radius 29) with a faint inner shadow. Light DS greys and the soft DS shadow;
+ * no mullion, latch, sill, curtain or blind. Every colour is a DS token as it is, no mixing.
  *
  * Motion: only the landscape strips drift (.layer, one period per loop, linear, each at its own
  * speed, scene.ts), each a CSS transform on its own compositor layer. No rocking and no rail
- * knocks: the window, the scene and the ledge stay put.
+ * knocks: the window and the scene frame stay put.
  */
 .root {
   position: relative;
   flex-shrink: 0;
-  width: 300px;
-  height: 190px;
-  margin-bottom: 14px;
-  /* drawn at 300 × 190, shown smaller (200 × 127): zoom scales layout and paint together, so the
-     window stays centred and every inner size keeps its proportion */
-  zoom: 0.6667;
+  width: 156px;
+  height: 216px;
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
 }
 
-/* ---- frame, gasket, glass ---- */
+/* ---- frame ring, recess line, glass ---- */
 .frame {
   position: absolute;
   inset: 0;
-  border-radius: 30px;
-  background: linear-gradient(180deg, var(--color-base-gray-0), var(--color-base-gray-50));
+  border-radius: 48px;
+  background: linear-gradient(180deg, var(--color-base-gray-50), var(--color-base-gray-100));
   box-shadow:
     var(--shadow-raised),
     0 0 0 1px var(--color-base-gray-150),
     inset 0 1px 0 var(--color-base-gray-0);
 }
 
+/* The step between ring and glass: a thin darker line with a soft lit edge below it. */
 .gasket {
   position: absolute;
-  inset: 7px;
+  inset: 17px;
   padding: 2px;
-  border-radius: 23px; /* frame 30 − 7 */
-  background: var(--color-base-gray-400);
+  border-radius: 31px; /* frame 48 − 17 */
+  background: linear-gradient(180deg, var(--color-base-gray-250), var(--color-base-gray-200));
+  box-shadow: 0 1px 0 var(--color-base-white-alpha-75);
 }
 
 .glass {
@@ -49,7 +46,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: 21px; /* gasket 23 − 2 */
+  border-radius: 29px; /* recess line 31 − 2 */
   /* Own stacking context and layer, so WebKit clips the moving strips to the rounded corners. */
   isolation: isolate;
   transform: translateZ(0);
@@ -57,46 +54,20 @@
   background: var(--color-bg-accent-subtle);
 }
 
-/* The mullion: a thin horizontal bar at 23 % of the height, the transom pane above it. */
-.mullion {
-  position: absolute;
-  left: 7px;
-  right: 7px;
-  top: 41px;
-  height: 5px;
-  background: linear-gradient(180deg, var(--color-base-gray-0), var(--color-base-gray-100));
-  box-shadow:
-    0 -1.5px 0 var(--color-base-gray-400),
-    0 1.5px 0 var(--color-base-gray-400);
-}
-
-.latch {
-  position: absolute;
-  right: 56px;
-  top: -2px;
-  width: 20px;
-  height: 9px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, var(--color-base-gray-0), var(--color-base-gray-150));
-  box-shadow:
-    0 0 0 1px var(--color-base-gray-300),
-    0 1px 2px var(--color-base-black-alpha-12);
-}
-
 /* ---- the scene ---- */
 /*
- * The scene is drawn in scene px (512 × 312 glass, 6 px of margin on every side) and scaled to the
- * 282 × 172 glass: × 0.5508.
+ * The scene is drawn in scene px (207 × 312 glass, 6 px of margin on every side) and scaled to the
+ * 118 × 178 glass: × 0.5705.
  */
 .scene {
   position: absolute;
   left: 0;
   top: 0;
-  width: 524px;
+  width: 219px;
   height: 324px;
   overflow: hidden;
   transform-origin: 0 0;
-  transform: translate(-3.3px, -3.3px) scale(0.5508);
+  transform: translate(-3.4px, -3.4px) scale(0.5705);
   background: linear-gradient(180deg, var(--color-bg-accent-subtle) 0%, var(--color-bg-surface) 80%);
 }
 
@@ -140,20 +111,6 @@
   box-shadow:
     inset 0 3px 7px -2px var(--color-base-black-alpha-12),
     inset 0 0 0 1px var(--color-base-black-alpha-8);
-}
-
-/* ---- ledge under the window: a bit wider, light, with a soft shadow ---- */
-.sill {
-  position: absolute;
-  left: -14px;
-  right: -14px;
-  top: 184px;
-  height: 14px;
-  border-radius: 6px;
-  background: linear-gradient(180deg, var(--color-base-gray-0) 0 5px, var(--color-base-gray-100) 5px 100%);
-  box-shadow:
-    var(--shadow-raised),
-    0 0 0 1px var(--color-base-gray-150);
 }
 
 /* ---- pause: hidden tab / webview in the background, or the window scrolled off ---- */

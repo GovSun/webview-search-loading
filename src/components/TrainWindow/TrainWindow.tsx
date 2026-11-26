@@ -5,12 +5,12 @@ import s from './TrainWindow.module.css';
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
 /**
- * A passenger-car window, drawn at 300 × 190 and shown at 2/3, with well-rounded corners: a thin flat frame, a rubber gasket
- * line round the glass, a mullion near the top that cuts off a small transom pane (with a tiny
- * latch), a slim ledge under it. Behind the glass, eight parallax strips of the Boom Gorge (scene.ts) slide at their own
- * speeds; nothing rocks or knocks. Everything moves on the compositor (CSS transform); nothing per
- * frame in JS. Paused when the tab or webview is hidden or the window is off-screen; with reduced
- * motion the scene is one still frame.
+ * A passenger-car window in the portrait rounded shape of a train-car side wall: a thick frame ring
+ * (11 % of the width) with very large corners (31 %) and straight sides, a thin darker recess line
+ * between ring and glass, no mullion, latch, sill, curtain or blind. Behind the glass, eight
+ * parallax strips of the Boom Gorge (scene.ts) slide at their own speeds; nothing rocks. Everything
+ * moves on the compositor (CSS transform); nothing per frame in JS. Paused when the tab or webview
+ * is hidden or the window is off-screen; with reduced motion the scene is one still frame.
  */
 export function TrainWindow() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -71,11 +71,7 @@ export function TrainWindow() {
             <div className={s.innerShadow} />
           </div>
         </div>
-        <div className={s.mullion}>
-          <div className={s.latch} />
-        </div>
       </div>
-      <div className={s.sill} />
     </div>
   );
 }
