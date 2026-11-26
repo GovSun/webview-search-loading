@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { readParams } from './components/TrainWindow/params';
+import { HomeIndicatorMock, StatusBarMock } from './preview/mocks';
 import { StatusBar } from './preview/StatusBar';
 import { SearchLoadingScreen } from './screens/SearchLoadingScreen';
+import { TrainResultsScreen } from './screens/TrainResultsScreen';
 import s from './preview/Preview.module.css';
 
 const PHONE = '(max-width: 480px)';
@@ -22,6 +25,26 @@ function useIsPhone() {
  */
 export default function App() {
   const phone = useIsPhone();
+
+  // `?mode=train`: the train results screen (Figma «ЖД Поезда» 865:116355), 393 × 852 in the preview frame.
+  if (readParams().mode === 'train') {
+    if (phone) {
+      return (
+        <div className={s.full}>
+          <TrainResultsScreen onBack={() => history.back()} />
+        </div>
+      );
+    }
+    return (
+      <div className={s.stage}>
+        <div className={`${s.device} ${s.deviceTall}`}>
+          <TrainResultsScreen statusBar={<StatusBarMock />} onBack={() => history.back()} />
+          <HomeIndicatorMock />
+        </div>
+      </div>
+    );
+  }
+
   const screen = <SearchLoadingScreen onBack={() => history.back()} />;
 
   if (phone) return <div className={s.full}>{screen}</div>;

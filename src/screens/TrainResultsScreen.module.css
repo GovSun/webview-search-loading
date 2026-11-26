@@ -1,0 +1,40 @@
+/*
+ * Layout only: the screen is the DS page background (bg/sunken/subtle), the header is a white
+ * panel with 16 px bottom corners (Figma «Шапка · как в каталоге»), the rest is the results area
+ * with the loader centred in it.
+ */
+.screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  overflow: hidden;
+  background-color: var(--color-bg-sunken-subtle);
+  /* The plane screen's own tokens.css redefines these three; here the DS values apply. */
+  --color-text-primary: var(--color-base-black-1000);
+  --color-text-tertiary: var(--color-base-gray-500);
+  --color-icon-primary: var(--color-base-black-900);
+}
+
+.header {
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background-color: var(--nav-bg-default);
+}
+
+.results {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-height: 0;
+  padding-bottom: var(--safe-bottom);
+}
+
+.loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-lg);
+}

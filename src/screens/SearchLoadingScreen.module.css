@@ -35,11 +35,6 @@
   width: 152px;
 }
 
-/* The train window is wider than the porthole, and the ledge is wider than the window. */
-.loaderTrain {
-  width: 100%;
-}
-
 /* IM-15 M, text/tertiary */
 .message {
   position: relative;

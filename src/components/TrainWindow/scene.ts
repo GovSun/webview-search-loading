@@ -9,7 +9,7 @@
  * background image cannot read CSS variables.
  *
  * Coordinates are scene pixels (0,0 = glass top-left, 512 × 312, the landscape glass at 1 / 0.5508); the component scales the whole scene to the glass. The scene is drawn PAD px larger on
- * every side so the car's sway never shows an edge.
+ * every side, so no edge ever shows at the glass border.
  *
  * Winding: every polygon is clockwise on screen and every ellipse uses sweep 1 (clockwise), so
  * overlapping sub-paths of one tone never cancel under the non-zero rule.
@@ -229,13 +229,13 @@ function clouds(): Layer {
 }
 
 function farRange(): Layer {
-  // Far range: pale blue-grey, with small snow tips.
+  // Far range: blue-100 and gray-150, with small snow tips.
   const P = 960;
   const r = rngFrom(23);
   const st = new Strip(P);
   const base = 214;
-  st.tone('shade', fill('var(--train-far-shade)'));
-  st.tone('lit', fill('var(--train-far-lit)'));
+  st.tone('shade', fill(tok('gray-150')));
+  st.tone('lit', fill(tok('blue-100')));
   st.tone('snow', fill(tok('gray-0')));
   const rg = range(r, P, 4, [108, 130], [160, 176]);
   silhouette(st, 'shade', rg, base, 18);
@@ -244,13 +244,13 @@ function farRange(): Layer {
 }
 
 function nearRange(): Layer {
-  // Near range: warm pale rock, one lit and one shadow face per peak.
+  // Near range: gray-200 and gray-250, one lit and one shadow face per peak.
   const P = 1200;
   const r = rngFrom(31);
   const st = new Strip(P);
   const base = 214;
-  st.tone('shade', fill('var(--train-rock-shade)'));
-  st.tone('lit', fill('var(--train-rock-lit)'));
+  st.tone('shade', fill(tok('gray-250')));
+  st.tone('lit', fill(tok('gray-200')));
   const rg = range(r, P, 5, [146, 172], [188, 202]);
   silhouette(st, 'shade', rg, base, 22);
   litFaces(st, r, rg, base, 22, 'lit');
@@ -266,10 +266,10 @@ function water(): Layer {
   const r = rngFrom(41);
   const st = new Strip(P);
   st.def(
-    `<linearGradient id="trw" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('cyan-500'), 0.34)}${stop(1, tok('teal-600'), 0.26)}</linearGradient>` +
+    `<linearGradient id="trw" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('blue-400'), 0.34)}${stop(1, 'var(--color-bg-accent)', 0.2)}</linearGradient>` +
       `<linearGradient id="trs" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('black-alpha-8'))}${stop(1, tok('black-alpha-2'), 0)}</linearGradient>`,
   );
-  st.tone('base', fill(tok('gray-0')));
+  st.tone('base', fill(tok('blue-100')));
   st.tone('tint', 'fill:url(#trw)');
   st.tone('bankShade', 'fill:url(#trs)');
   st.tone('light', fill(tok('white-alpha-64')));
@@ -317,7 +317,7 @@ function nearBank(): Layer {
   const BOTTOM = GLASS_H + PAD;
   const EDGE = WATER_BOTTOM + 6;
   st.def(`<linearGradient id="trg" x1="0" y1="0" x2="0" y2="1">${stop(0, tok('green-400'), 0.04)}${stop(1, tok('green-400'), 0.3)}</linearGradient>`);
-  st.tone('grass', fill(tok('green-50')));
+  st.tone('grass', fill('var(--color-bg-success-subtle)'));
   st.tone('deep', 'fill:url(#trg)');
   st.tone('bump', fill(tok('green-400'), 0.2));
   st.tone('blade', fill(tok('green-400'), 0.28));
@@ -333,12 +333,37 @@ function nearBank(): Layer {
     st.item('bump', x - rx, x + rx, (dx) => ell(x + dx, edge(x) + ry * 0.4, rx, ry));
   }
   for (let n = 0; n < 16; n++) {
-    const y = between(r, EDGE + 14, BOTTOM - 6);
+    const y = between(r, EDGE + 4, 262);
     const w = between(r, 18, 46);
     const x = r() * P;
     st.item('blade', x, x + w, (dx) => rrect(x + dx, y, w, 1.5, 0.75));
   }
   return { id: 'bank', period: P, speed: 90, y0: EDGE - 6, y1: BOTTOM, markup: st.markup(), still: 150 };
+}
+
+function track(): Layer {
+  // The adjacent track, close under the window: two steel rails and sleepers on ballast. The sleepers
+  // race past (each one smeared sideways by a gradient, no filter); the rails are flat bars.
+  const P = 800;
+  const st = new Strip(P);
+  const TOP = 266;
+  const BOTTOM = GLASS_H + PAD;
+  st.def(
+    `<linearGradient id="trt" x1="0" y1="0" x2="1" y2="0">${stop(0, tok('gray-250'), 0)}${stop(0.3, tok('gray-250'), 0.55)}${stop(0.5, tok('gray-250'), 1)}${stop(0.7, tok('gray-250'), 0.55)}${stop(1, tok('gray-250'), 0)}</linearGradient>`,
+  );
+  st.tone('ballast', fill(tok('gray-100')));
+  st.tone('edge', fill(tok('gray-150')));
+  st.tone('sleeper', '', true);
+  st.tone('rail', fill(tok('gray-400')));
+  st.tone('railLit', fill(tok('gray-300')));
+  st.raw('ballast', poly([[st.lo, TOP], [st.hi, TOP], [st.hi, BOTTOM], [st.lo, BOTTOM]]));
+  st.raw('edge', poly([[st.lo, TOP], [st.hi, TOP], [st.hi, TOP + 3], [st.lo, TOP + 3]]));
+  // 20 sleepers a loop, 40 px apart; they are a little longer than the gauge.
+  for (let x = 12; x < P; x += 40) st.item('sleeper', x - 11, x + 11, (dx) => column(x - 11 + dx, TOP + 8, 22, 46, 'trt'));
+  // Far rail (thinner) and near rail (thicker), with a lighter top edge.
+  st.raw('rail', poly([[st.lo, 281], [st.hi, 281], [st.hi, 284.5], [st.lo, 284.5]]) + poly([[st.lo, 301], [st.hi, 301], [st.hi, 306], [st.lo, 306]]));
+  st.raw('railLit', poly([[st.lo, 281], [st.hi, 281], [st.hi, 282], [st.lo, 282]]) + poly([[st.lo, 301], [st.hi, 301], [st.hi, 302.4], [st.lo, 302.4]]));
+  return { id: 'track', period: P, speed: 240, y0: TOP, y1: BOTTOM, markup: st.markup(), still: 100 };
 }
 
 function foreground(): Layer {
@@ -367,7 +392,7 @@ function foreground(): Layer {
       `<linearGradient id="trc" x1="0" y1="0" x2="1" y2="0">${stop(0, tok('black-alpha-2'), 0)}${stop(0.5, tok('black-alpha-5'))}${stop(1, tok('black-alpha-2'), 0)}</linearGradient>`,
   );
   st.tone('cast', '', true);
-  st.tone('wire', stroke(tok('gray-400'), 1, 0.85));
+  st.tone('wire', stroke(tok('gray-300'), 1.1));
   st.tone('pole', '', true);
   // The mast's faint shadow crosses the glass: a brief dip of light.
   for (const x of poles) st.item('cast', x - 44, x + 44, (dx) => column(x - 44 + dx, TOP, 88, BOTTOM - TOP, 'trc'));
@@ -384,5 +409,5 @@ function foreground(): Layer {
 
 /** The whole scene, back to front. Deterministic: same markup on every call. */
 export function buildScene(): Layer[] {
-  return [clouds(), farRange(), nearRange(), water(), foam(), nearBank(), foreground()];
+  return [clouds(), farRange(), nearRange(), water(), foam(), nearBank(), track(), foreground()];
 }

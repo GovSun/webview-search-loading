@@ -21,6 +21,15 @@
   --safe-bottom: 0px;
 }
 
+/* The train results frame is the Figma frame: 393 × 852, status bar 54 (the Appbar's safe-top zone), home indicator. */
+.deviceTall {
+  width: 393px;
+  height: 852px;
+  border-radius: 44px;
+  --appbar-safe-top: 54px;
+  --safe-bottom: 34px;
+}
+
 /* On a phone the screen fills the viewport, as it does in the webview. */
 .full {
   height: 100%;

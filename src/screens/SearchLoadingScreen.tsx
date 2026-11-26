@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import arrowLeft from '../assets/icons/arrow-left.svg';
 import menuAlt from '../assets/icons/menu-alt.svg';
 import { Appbar } from '../components/Appbar/Appbar';
@@ -6,8 +5,6 @@ import { FilterBar, type QuickFilter } from '../components/FilterBar/FilterBar';
 import { IconButton } from '../components/IconButton/IconButton';
 import { PlaneWindow } from '../components/PlaneWindow/PlaneWindow';
 import { SearchSummary } from '../components/SearchSummary/SearchSummary';
-import { readParams } from '../components/TrainWindow/params';
-import { TrainWindow } from '../components/TrainWindow/TrainWindow';
 import s from './SearchLoadingScreen.module.css';
 
 export const QUICK_FILTERS: QuickFilter[] = [
@@ -32,9 +29,9 @@ type Props = {
 
 /** Figma «Экскурсии» → «Редактировать поиск» (903:119485): the search is running. */
 export function SearchLoadingScreen({
-  route,
-  details,
-  message,
+  route = 'Бишкек → Москва',
+  details = '29 мая – 2 июн, 1 пассажир',
+  message = 'Ищем авиабилеты....',
   filters = QUICK_FILTERS,
   onBack,
   onEditSearch,
@@ -42,13 +39,6 @@ export function SearchLoadingScreen({
   onOpenAllFilters,
   onOpenFilter,
 }: Props) {
-  // `?mode=train` shows the train-window loader; without it, the plane.
-  const { mode } = useMemo(() => readParams(), []);
-  const train = mode === 'train';
-  route ??= train ? 'Бишкек → Балыкчы' : 'Бишкек → Москва';
-  details ??= train ? '29 мая, 1 пассажир' : '29 мая – 2 июн, 1 пассажир';
-  message ??= train ? 'Ищем билеты на поезд....' : 'Ищем авиабилеты....';
-
   return (
     <div className={s.screen}>
       <div className={s.top}>
@@ -61,8 +51,8 @@ export function SearchLoadingScreen({
       </div>
 
       <main className={s.stage}>
-        <div className={train ? `${s.loader} ${s.loaderTrain}` : s.loader} role="status" aria-live="polite">
-          {train ? <TrainWindow /> : <PlaneWindow />}
+        <div className={s.loader} role="status" aria-live="polite">
+          <PlaneWindow />
           <p className={s.message}>
             {message}
             <span className={s.shimmer} aria-hidden="true">

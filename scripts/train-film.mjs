@@ -79,7 +79,7 @@ const wallBox = (page) => page.evaluate(() => {
   };
   const clip = await page.evaluate(() => {
     const r = document.querySelector('[data-part="window"]').getBoundingClientRect();
-    return { x: r.x - 24, y: r.y - 10, width: r.width + 48, height: r.height + 36 };
+    return { x: r.x - 20, y: r.y - 10, width: r.width + 40, height: r.height + 30 };
   });
   const strip = (frames, name) => {
     const gap = 6;
