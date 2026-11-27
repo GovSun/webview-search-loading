@@ -61,7 +61,7 @@ export function ScanParticles({
       d.life = PERIOD[0] + rnd(n + 0.5) * (PERIOD[1] - PERIOD[0]);
       // the first generation starts mid-life so the photo is not empty for the first second
       d.born = first ? now - rnd(n + 0.25) * d.life : now;
-      d.r = 0.7 + rnd(n + 0.75) * 0.5;
+      d.r = 0.8 + rnd(n + 0.75) * 0.5;
       d.tone = toneOf(rnd(n + 0.33));
     };
 
@@ -72,10 +72,12 @@ export function ScanParticles({
     const strength = [1, 0.85, 0.95];
 
     const build = () => {
-      const rect = canvas.getBoundingClientRect();
+      // Layout size, not getBoundingClientRect: the photo flies in under a transform, and the transformed box
+      // would give the canvas the wrong proportions (stretched, oval dots) until the next resize.
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
-      w = rect.width;
-      h = rect.height;
+      w = canvas.offsetWidth;
+      h = canvas.offsetHeight;
+      if (!w || !h) return;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

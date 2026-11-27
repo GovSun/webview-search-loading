@@ -207,10 +207,16 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
     if (!to.width || !to.height) return;
     const dx = from.left + from.width / 2 - (to.left + to.width / 2);
     const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    // One uniform scale (the photo is never squashed) and a clip that opens from the frame's shape to the full box:
+    // a portrait shot starts as the landscape slice seen in the viewfinder and unfolds to its own height.
+    const k = Math.max(from.width / to.width, from.height / to.height);
+    const ix = Math.max(0, (to.width - from.width / k) / 2);
+    const iy = Math.max(0, (to.height - from.height / k) / 2);
+    const r = 16;
     el.animate(
       [
-        { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: 1 },
-        { transform: 'none', opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${k})`, clipPath: `inset(${iy}px ${ix}px round ${r / k}px)`, opacity: 1 },
+        { transform: 'none', clipPath: `inset(0px 0px round ${r}px)`, opacity: 1 },
       ],
       { duration: 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
     );
