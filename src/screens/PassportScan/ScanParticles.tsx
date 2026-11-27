@@ -19,7 +19,7 @@ function rnd(i: number) {
   return x - Math.floor(x);
 }
 
-export function ScanParticles({ className, paused = false }: { className?: string; paused?: boolean }) {
+export function ScanParticles({ className, paused = false, ...rest }: { className?: string; paused?: boolean; 'data-on'?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -100,6 +100,7 @@ export function ScanParticles({ className, paused = false }: { className?: strin
     const start = () => {
       cancelAnimationFrame(raf);
       if (reduce) return draw(performance.now());
+      // paused keeps the last frame: the layer is fading out at that moment
       if (visible && !paused && !document.hidden) raf = requestAnimationFrame(tick);
     };
 
@@ -124,5 +125,5 @@ export function ScanParticles({ className, paused = false }: { className?: strin
     };
   }, [paused]);
 
-  return <canvas ref={ref} className={className} aria-hidden="true" />;
+  return <canvas ref={ref} className={className} aria-hidden="true" {...rest} />;
 }

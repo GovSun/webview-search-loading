@@ -82,6 +82,10 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
   const streamRef = useRef<MediaStream | null>(null);
   const flashRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const frameRef = useRef<HTMLImageElement>(null);
+  const photoRef = useRef<HTMLDivElement>(null);
+  /** Where the shot comes from: the frame of the viewfinder, in viewport px. Null for a gallery photo. */
+  const originRef = useRef<DOMRect | null>(null);
 
   const sampleSrc = sample === 'portrait' ? samplePortrait : sampleLandscape;
 
@@ -161,6 +165,7 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
 
   const shoot = async () => {
     haptic('soft');
+    originRef.current = frameRef.current?.getBoundingClientRect() ?? null;
     flashRef.current?.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
     const v = videoRef.current;
     if (camera === 'live' && v && v.videoWidth > 0) {
@@ -178,6 +183,7 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
 
   const pickFile = async (file: File | undefined) => {
     if (!file) return;
+    originRef.current = null;
     const src = URL.createObjectURL(file);
     try {
       const size = await loadSize(src);
@@ -188,6 +194,26 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
       setStep('error');
     }
   };
+
+  // The shot travels from the viewfinder frame to its place on the next screen (one object, not two screens).
+  useLayoutEffect(() => {
+    const el = photoRef.current;
+    const from = originRef.current;
+    if (step !== 'scanning' || !el || !from) return;
+    originRef.current = null;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = el.getBoundingClientRect();
+    if (!to.width || !to.height) return;
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${from.width / to.width}, ${from.height / to.height})`, opacity: 1 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' },
+    );
+  }, [step, photo]);
 
   // mocked recognition
   useEffect(() => {
@@ -235,14 +261,10 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
           <video ref={videoRef} className={s.feed} data-live={camera === 'live' || undefined} playsInline muted autoPlay />
           {demo && camera !== 'live' && <img className={s.feed} data-live="true" src={sampleSrc} alt="" />}
           <div className={s.dim} aria-hidden="true" />
-          <img className={s.frame} src={frameUrl} width={343} height={216} alt="" />
+          <img ref={frameRef} className={s.frame} src={frameUrl} width={343} height={216} alt="" />
 
           <div className={s.intro}>
-            <h1 className={s.title}>
-              Сфотографируйте или
-              <br />
-              загрузите документ
-            </h1>
+            <h1 className={s.title}>Сканировать документ</h1>
             <p className={s.lead}>
               Подойдут ID-паспорт, загранпаспорт
               <br />
@@ -285,10 +307,11 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
       {step !== 'camera' && (
         <section className={s.review} style={boxStyle} data-orientation={fit.orientation} aria-live="polite">
           {photo && (
-            <div className={s.photo}>
+            <div ref={photoRef} className={s.photo}>
               <img className={s.photoImg} src={photo.src} alt="Снимок документа" />
               <div className={s.scrim} aria-hidden="true" />
-              {step === 'scanning' && <ScanParticles className={s.particles} />}
+              {/* stays mounted after the scan so the dots fade out instead of vanishing */}
+              <ScanParticles className={s.particles} data-on={step === 'scanning' || undefined} paused={step !== 'scanning'} />
               {step === 'error' && <Corners className={s.corners} width={fit.width} height={fit.height} />}
             </div>
           )}
@@ -359,7 +382,7 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
             <span className={s.avatar} aria-hidden="true">
               <span className={`${s.icon} ${s.iconUser}`} />
             </span>
-            <p className={s.name}>SADYKOVA DINARA</p>
+            <p className={s.name}>OMURBEK KYZY YMYT</p>
             <p className={s.check}>
               Сверьте данные с документом
               <br />и подтвердите их
