@@ -4,6 +4,7 @@ import { HomeIndicatorMock, StatusBarMock } from './preview/mocks';
 import { StatusBar } from './preview/StatusBar';
 import { SearchLoadingScreen } from './screens/SearchLoadingScreen';
 import { TrainResultsScreen } from './screens/TrainResultsScreen';
+import { PassportScanScreen } from './screens/PassportScan/PassportScanScreen';
 import s from './preview/Preview.module.css';
 
 const PHONE = '(max-width: 480px)';
@@ -25,6 +26,33 @@ function useIsPhone() {
  */
 export default function App() {
   const phone = useIsPhone();
+
+  // `?mode=scan`: the passport scan flow (Figma «ЖД Поезда» 955:64388). `&result=error`, `&sample=portrait` for the preview.
+  if (readParams().mode === 'scan') {
+    const q = new URLSearchParams(window.location.search);
+    const props = {
+      outcome: q.get('result') === 'error' ? ('error' as const) : ('success' as const),
+      sample: q.get('sample') === 'portrait' ? ('portrait' as const) : ('landscape' as const),
+      scanMs: Number(q.get('ms')) || undefined,
+      demo: !phone || q.get('demo') === '1',
+      onClose: () => history.back(),
+    };
+    if (phone) {
+      return (
+        <div className={s.full}>
+          <PassportScanScreen {...props} />
+        </div>
+      );
+    }
+    return (
+      <div className={s.stage}>
+        <div className={`${s.device} ${s.deviceTall}`}>
+          <PassportScanScreen statusBar={<StatusBarMock />} {...props} />
+          <span aria-hidden="true" className={s.homeLight} />
+        </div>
+      </div>
+    );
+  }
 
   // `?mode=train`: the train results screen (Figma «ЖД Поезда» 865:116355), 393 × 852 in the preview frame.
   if (readParams().mode === 'train') {

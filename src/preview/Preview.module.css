@@ -97,3 +97,17 @@
   top: 1.5px;
   max-width: none;
 }
+
+/* home indicator over a dark screen (the passport scan) */
+.homeLight {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  z-index: 5;
+  width: 134px;
+  height: 5px;
+  margin-left: -67px;
+  border-radius: 3px;
+  background: var(--color-icon-inverse-constant-primary);
+  pointer-events: none;
+}

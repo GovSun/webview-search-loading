@@ -1,0 +1,345 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Appbar, BottomSheet, Button, IconButton } from '@mtravel/ui';
+import { fitPhoto } from './fit';
+import { haptic, nativeTorch } from './native';
+import { ScanParticles } from './ScanParticles';
+import sampleLandscape from '../../assets/scan/sample-landscape.jpg';
+import samplePortrait from '../../assets/scan/sample-portrait.jpg';
+import frameUrl from '../../assets/scan/frame.svg';
+import s from './PassportScanScreen.module.css';
+
+type Step = 'camera' | 'scanning' | 'result' | 'error';
+type Photo = { src: string; width: number; height: number; revoke?: boolean };
+type Camera = 'pending' | 'live' | 'fallback';
+
+export type PassportScanScreenProps = {
+  /** iOS status bar mock for the desktop preview. */
+  statusBar?: ReactNode;
+  onClose?: () => void;
+  /** What the (mocked) recognition returns. `?result=error` in the preview. */
+  outcome?: 'success' | 'error';
+  /**
+   * Review mode (desktop preview, `?demo=1`): a sample photo stands in for the camera feed and for the shot.
+   * Without it a missing or denied camera leaves only the gallery.
+   */
+  demo?: boolean;
+  /** Which sample the review mode uses. `?sample=portrait`. */
+  sample?: 'landscape' | 'portrait';
+  /** How long the recognition takes in the demo, ms. */
+  scanMs?: number;
+};
+
+const DESIGN_W = 393;
+
+function loadSize(src: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+/** Corner brackets of the document frame for any box: 3 px stroke, 36 px arms, round caps (Figma «Рамка документа»). */
+function Corners({ width, height, className }: { width: number; height: number; className?: string }) {
+  const r = 14.5;
+  const a = 36;
+  const o = 1.5;
+  const W = width - o;
+  const H = height - o;
+  const d =
+    `M${o} ${a}V${o + r}A${r} ${r} 0 0 1 ${o + r} ${o}H${a}` +
+    `M${width - a} ${o}H${W - r}A${r} ${r} 0 0 1 ${W} ${o + r}V${a}` +
+    `M${W} ${height - a}V${H - r}A${r} ${r} 0 0 1 ${W - r} ${H}H${width - a}` +
+    `M${a} ${H}H${o + r}A${r} ${r} 0 0 1 ${o} ${H - r}V${height - a}`;
+  return (
+    <svg className={className} width={width} height={height} viewBox={`0 0 ${width} ${height}`} fill="none" aria-hidden="true">
+      <path d={d} stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function PassportScanScreen({ statusBar, onClose, outcome = 'success', demo = false, sample = 'landscape', scanMs = 3600 }: PassportScanScreenProps) {
+  const [step, setStep] = useState<Step>('camera');
+  const [camera, setCamera] = useState<Camera>('pending');
+  const [torch, setTorch] = useState(false);
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const [scale, setScale] = useState(1);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const flashRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const sampleSrc = sample === 'portrait' ? samplePortrait : sampleLandscape;
+
+  // the layout is drawn for 393: narrower phones get the photo box scaled down with them
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setScale(Math.min(1.15, el.clientWidth / DESIGN_W)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
+
+  // camera on while the viewfinder is shown
+  useEffect(() => {
+    if (step !== 'camera') return;
+    let cancelled = false;
+    setCamera('pending');
+    const md = navigator.mediaDevices;
+    if (!md?.getUserMedia) {
+      setCamera('fallback');
+      return;
+    }
+    md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } })
+      .then((stream) => {
+        if (cancelled) return stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = stream;
+        const v = videoRef.current;
+        if (v) {
+          v.srcObject = stream;
+          v.play().catch(() => undefined);
+        }
+        setCamera('live');
+      })
+      .catch(() => !cancelled && setCamera('fallback'));
+    return () => {
+      cancelled = true;
+      stopCamera();
+    };
+  }, [step, stopCamera]);
+
+  const applyTorch = useCallback((on: boolean) => {
+    if (nativeTorch(on)) return;
+    const track = streamRef.current?.getVideoTracks()[0];
+    const caps = track?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
+    if (track && caps?.torch) track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }).catch(() => undefined);
+  }, []);
+
+  const toggleTorch = () => {
+    haptic('light');
+    setTorch((on) => {
+      applyTorch(!on);
+      return !on;
+    });
+  };
+
+  const startScan = useCallback(
+    (p: Photo) => {
+      if (torch) {
+        applyTorch(false);
+        setTorch(false);
+      }
+      setPhoto((prev) => {
+        if (prev?.revoke) URL.revokeObjectURL(prev.src);
+        return p;
+      });
+      setStep('scanning');
+    },
+    [torch, applyTorch],
+  );
+
+  const shoot = async () => {
+    haptic('soft');
+    flashRef.current?.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 220, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    const v = videoRef.current;
+    if (camera === 'live' && v && v.videoWidth > 0) {
+      const c = document.createElement('canvas');
+      c.width = v.videoWidth;
+      c.height = v.videoHeight;
+      c.getContext('2d')?.drawImage(v, 0, 0);
+      const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', 0.9));
+      if (blob) return startScan({ src: URL.createObjectURL(blob), width: c.width, height: c.height, revoke: true });
+    }
+    if (!demo) return;
+    const size = await loadSize(sampleSrc).catch(() => ({ width: 4, height: 3 }));
+    startScan({ src: sampleSrc, ...size });
+  };
+
+  const pickFile = async (file: File | undefined) => {
+    if (!file) return;
+    const src = URL.createObjectURL(file);
+    try {
+      const size = await loadSize(src);
+      startScan({ src, ...size, revoke: true });
+    } catch {
+      URL.revokeObjectURL(src);
+      setPhoto(null);
+      setStep('error');
+    }
+  };
+
+  // mocked recognition
+  useEffect(() => {
+    if (step !== 'scanning') return;
+    const t = window.setTimeout(() => {
+      haptic(outcome === 'success' ? 'success' : 'error');
+      setStep(outcome === 'success' ? 'result' : 'error');
+    }, scanMs);
+    return () => window.clearTimeout(t);
+  }, [step, outcome, scanMs]);
+
+  const retake = () => {
+    haptic('light');
+    setStep('camera');
+  };
+
+  const close = () => {
+    haptic('light');
+    stopCamera();
+    onClose?.();
+  };
+
+  const noCamera = camera === 'fallback' && !demo;
+  const fit = photo ? fitPhoto(photo.width, photo.height, scale) : fitPhoto(4, 3, scale);
+  const boxStyle = { '--box-w': `${fit.width}px`, '--box-h': `${fit.height}px`, '--box-top': `${fit.top}px` } as CSSProperties;
+
+  return (
+    <div ref={rootRef} className={s.screen} data-step={step} data-torch={torch || undefined}>
+      {step === 'camera' && (
+        <section className={s.camera} aria-label="Камера">
+          <video ref={videoRef} className={s.feed} data-live={camera === 'live' || undefined} playsInline muted autoPlay />
+          {demo && camera !== 'live' && <img className={s.feed} data-live="true" src={sampleSrc} alt="" />}
+          <div className={s.dim} aria-hidden="true" />
+          <img className={s.frame} src={frameUrl} width={343} height={216} alt="" />
+
+          <div className={s.intro}>
+            <h1 className={s.title}>
+              Сфотографируйте или
+              <br />
+              загрузите документ
+            </h1>
+            <p className={s.lead}>
+              Подойдут ID-паспорт, загранпаспорт
+              <br />
+              или свидетельство о рождении
+            </p>
+          </div>
+
+          <p className={s.hint}>
+            <span className={`${s.icon} ${s.iconInfo}`} aria-hidden="true" />
+            {noCamera ? 'Нет доступа к камере, загрузите фото' : 'Убедитесь, что все данные хорошо видны'}
+          </p>
+
+          <div className={s.controls}>
+            <button type="button" className={s.control} aria-label="Загрузить из галереи" onPointerDown={() => haptic('light')} onClick={() => fileRef.current?.click()}>
+              <span className={`${s.icon} ${s.iconGallery}`} aria-hidden="true" />
+            </button>
+            <button type="button" className={s.shutter} aria-label="Сфотографировать" disabled={noCamera} onClick={shoot}>
+              <span className={s.shutterDisc} aria-hidden="true" />
+            </button>
+            <button type="button" className={s.control} aria-label="Фонарик" aria-pressed={torch} disabled={noCamera} onClick={toggleTorch}>
+              <span className={`${s.icon} ${s.iconFlash}`} aria-hidden="true" />
+            </button>
+          </div>
+          <input
+            ref={fileRef}
+            className={s.file}
+            type="file"
+            accept="image/*"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => {
+              pickFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <div ref={flashRef} className={s.flash} aria-hidden="true" />
+        </section>
+      )}
+
+      {step !== 'camera' && (
+        <section className={s.review} style={boxStyle} data-orientation={fit.orientation} aria-live="polite">
+          {photo && (
+            <div className={s.photo}>
+              <img className={s.photoImg} src={photo.src} alt="Снимок документа" />
+              <div className={s.scrim} aria-hidden="true" />
+              {step === 'scanning' && <ScanParticles className={s.particles} />}
+              {step === 'error' && <Corners className={s.corners} width={fit.width} height={fit.height} />}
+            </div>
+          )}
+
+          {step === 'scanning' && (
+            <div className={s.status} key="scanning">
+              <p className={s.statusTitle}>
+                <span className={s.spinner} aria-hidden="true" />
+                Сканируем документ
+              </p>
+              <p className={`${s.statusText} ${s.shimmer}`}>Распознаём данные, займёт немного времени</p>
+            </div>
+          )}
+
+          {step === 'error' && (
+            <>
+              <div className={s.status} key="error" role="alert">
+                <p className={s.statusTitle}>Не удалось распознать документ</p>
+                <p className={s.statusText}>Переснимите документ, чтобы все данные были хорошо видны</p>
+              </div>
+              <div className={s.footer}>
+                <Button fullWidth onClick={retake}>
+                  Переснять документ
+                </Button>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
+      <Appbar
+        className={s.appbar}
+        surface="cover"
+        rightIcons={1}
+        statusBar={statusBar}
+        left={<IconButton variant="glass-light" size={40} radius="full" aria-label="Закрыть" icon={<span className={`${s.icon} ${s.iconClose}`} />} onClick={close} />}
+      />
+
+      <BottomSheet
+        open={step === 'result'}
+        onOpenChange={(open) => !open && step === 'result' && setStep('camera')}
+        aria-label="Данные документа"
+        showClose={false}
+        primaryAction={{ label: 'Подтвердить', onClick: close }}
+        secondaryAction={{ label: 'Сканировать заново', onClick: retake }}
+      >
+        <div className={s.data}>
+          <div className={s.person}>
+            <span className={s.avatar} aria-hidden="true">
+              <span className={`${s.icon} ${s.iconUser}`} />
+            </span>
+            <p className={s.name}>SADYKOVA DINARA</p>
+            <p className={s.check}>
+              Сверьте данные с документом
+              <br />и подтвердите их
+            </p>
+          </div>
+          <p className={s.doc}>
+            <span className={s.docIcon} aria-hidden="true" />
+            <span>Загран паспорт</span>
+            <span aria-hidden="true">∙</span>
+            <b>ID3184520</b>
+          </p>
+          <dl className={s.fields}>
+            {[
+              ['Дата рождения', '2 сен 1995'],
+              ['Пол', 'Женский'],
+              ['Гражданство', 'Кыргызстан'],
+              ['Срок окончания', '12 авг 2031'],
+            ].map(([k, v]) => (
+              <div key={k} className={s.field}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </BottomSheet>
+    </div>
+  );
+}

@@ -1,0 +1,128 @@
+import { useEffect, useRef } from 'react';
+
+/**
+ * «Частицы» (Figma 992:78537): tiny white dots on a 7 px lattice over the dimmed photo. In Figma the whole layer
+ * breathes 0.35 → 0.7 → 0.35 in 2 s; here every dot has its own phase, so they twinkle, go out and come back in
+ * other cells, and a soft band of brighter dots drifts across like a reading pass.
+ *
+ * Canvas 2D, one fillRect per lit dot (≈ 400 on a 300 × 226 photo), device-pixel sharp, paused when the tab or the
+ * element is hidden. Reduced motion: one still frame, no loop.
+ */
+const PITCH = 7; // px between lattice nodes, as in the Figma vector
+const FILL = 0.44; // share of nodes that hold a dot at any moment
+const PERIOD: [number, number] = [1400, 2600]; // ms of one appear → glow → disappear life
+
+type Dot = { x: number; y: number; r: number; born: number; life: number; on: boolean; seed: number };
+
+function rnd(i: number) {
+  const x = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+export function ScanParticles({ className, paused = false }: { className?: string; paused?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let dots: Dot[] = [];
+    let w = 0;
+    let h = 0;
+    let raf = 0;
+    let visible = true;
+    let n = 0;
+
+    const roll = (d: Dot, now: number, first: boolean) => {
+      n += 1;
+      d.seed = rnd(n);
+      d.on = d.seed < FILL;
+      d.life = PERIOD[0] + rnd(n + 0.5) * (PERIOD[1] - PERIOD[0]);
+      // the first generation starts mid-life so the photo is not empty for the first second
+      d.born = first ? now - rnd(n + 0.25) * d.life : now;
+      d.r = 0.55 + rnd(n + 0.75) * 0.5;
+    };
+
+    const build = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      w = rect.width;
+      h = rect.height;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dots = [];
+      const cols = Math.floor(w / PITCH);
+      const rows = Math.floor(h / PITCH);
+      const ox = (w - (cols - 1) * PITCH) / 2;
+      const oy = (h - (rows - 1) * PITCH) / 2;
+      const now = performance.now();
+      for (let r = 0; r < rows; r++)
+        for (let c = 0; c < cols; c++) {
+          const d: Dot = { x: ox + c * PITCH, y: oy + r * PITCH, r: 0.8, born: 0, life: 2000, on: false, seed: 0 };
+          roll(d, now, true);
+          dots.push(d);
+        }
+    };
+
+    const draw = (now: number) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#fff';
+      // a diagonal band, one pass in 2.4 s: dots inside it are brighter
+      const span = w + h;
+      const band = ((now % 2400) / 2400) * (span + 160) - 80;
+      for (const d of dots) {
+        let p = (now - d.born) / d.life;
+        if (p >= 1) {
+          roll(d, now, false);
+          p = 0;
+        }
+        if (!d.on) continue;
+        const env = Math.sin(Math.PI * p); // 0 → 1 → 0: appear, glow, disappear
+        const dist = Math.abs(d.x + d.y - band);
+        const lift = dist < 80 ? 1 - dist / 80 : 0;
+        const a = env * (0.4 + 0.3 * (d.seed / FILL) + 0.3 * lift);
+        if (a < 0.02) continue;
+        ctx.globalAlpha = Math.min(0.9, a);
+        const s = d.r * 2;
+        ctx.fillRect(d.x - d.r, d.y - d.r, s, s);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const tick = (now: number) => {
+      draw(now);
+      raf = requestAnimationFrame(tick);
+    };
+    const start = () => {
+      cancelAnimationFrame(raf);
+      if (reduce) return draw(performance.now());
+      if (visible && !paused && !document.hidden) raf = requestAnimationFrame(tick);
+    };
+
+    build();
+    start();
+    const ro = new ResizeObserver(() => {
+      build();
+      start();
+    });
+    ro.observe(canvas);
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      start();
+    });
+    io.observe(canvas);
+    document.addEventListener('visibilitychange', start);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      io.disconnect();
+      document.removeEventListener('visibilitychange', start);
+    };
+  }, [paused]);
+
+  return <canvas ref={ref} className={className} aria-hidden="true" />;
+}
