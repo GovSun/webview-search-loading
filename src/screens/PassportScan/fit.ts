@@ -1,7 +1,7 @@
 /**
  * How a photo of any proportion sits on the «Сканируем документ» screen.
  *
- * Figma has two boxes: landscape 300 × 226 (4:3, top 218) and portrait 280 × 400 (7:10, top 158) on a 393 × 852 frame.
+ * Figma has two boxes: landscape 300 × 226 (4:3, top 224) and portrait 280 × 400 (7:10, top 158) on a 393 × 852 frame.
  * Everything else is fitted between them: the box keeps the photo's own ratio, clamped to [7:10 … 4:3], and the photo
  * covers it. So a 4:3 and a 3:4 shot land exactly on the mock-ups, a square one gets a square box, and only extreme
  * shapes (a panorama, a long screenshot) are cropped — from the centre, where the document is.
@@ -22,8 +22,8 @@ export function fitPhoto(naturalW: number, naturalH: number, scale = 1): Fit {
     height = BOX.maxH;
     width = height * ratio;
   }
-  // Figma: a 400-high box starts at 158, a 226-high one at 218 — a shorter photo sits a third of the way down the slot
-  const top = BOX.slotTop + (BOX.maxH - height) * (60 / 174);
+  // Figma: a 400-high box starts at 158, a 226-high one at 224 — a shorter photo sits a bit above the middle of the slot
+  const top = BOX.slotTop + (BOX.maxH - height) * (66 / 174);
   return {
     width: Math.round(width * scale),
     height: Math.round(height * scale),
