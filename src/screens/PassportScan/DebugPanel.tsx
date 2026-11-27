@@ -26,6 +26,9 @@ type Props = {
   /** Share of lattice nodes with a particle, 0…1. */
   density: number;
   onDensity: (v: number) => void;
+  /** Read the photo for real (on-device OCR of the MRZ) instead of showing the mock data. */
+  real: boolean;
+  onReal: (v: boolean) => void;
 };
 
 const DENSITIES: [number, string][] = [
@@ -54,7 +57,7 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
 }
 
 /** Small developer panel: jump to any state of the scan, choose how a shot ends. `?debug=0` hides it. */
-export function DebugPanel({ current, onCase, failNext, onFailNext, portrait, onPortrait, demo, onDemo, scanMs, onScanMs, density, onDensity }: Props) {
+export function DebugPanel({ current, onCase, failNext, onFailNext, portrait, onPortrait, demo, onDemo, scanMs, onScanMs, density, onDensity, real, onReal }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -129,6 +132,7 @@ export function DebugPanel({ current, onCase, failNext, onFailNext, portrait, on
             onChange={(e) => onDensity(Number(e.target.value) / 100)}
           />
           <div className={s.sep} />
+          <Switch label="Настоящее распознавание" checked={real} onChange={onReal} />
           <Switch label="Съёмка заканчивается ошибкой" checked={failNext} onChange={onFailNext} />
           <Switch label="Портретное фото (образец)" checked={portrait} onChange={onPortrait} />
           <Switch label="Образец вместо камеры" checked={demo} onChange={onDemo} />

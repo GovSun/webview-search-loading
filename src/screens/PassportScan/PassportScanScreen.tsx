@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { Appbar, BottomSheet, Button, IconButton } from '@mtravel/ui';
 import { DebugPanel, type DebugCase } from './DebugPanel';
 import { fitPhoto } from './fit';
+import { SAMPLE_DATA, type DocumentData } from './mrz';
 import { haptic, nativeTorch } from './native';
+import { recognize, warmUp } from './recognize';
 import { DENSITY, ScanParticles } from './ScanParticles';
 import sampleLandscape from '../../assets/scan/sample-landscape.jpg';
 import samplePortrait from '../../assets/scan/sample-portrait.jpg';
@@ -66,6 +68,9 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
   const { statusBar, onClose, debug = false } = props;
   const [scanMs, setScanMs] = useState(props.scanMs ?? 3600);
   const [density, setDensity] = useState(DENSITY);
+  /** Read real photos on the device; the bundled sample always gets the mock data (it is too small to read). */
+  const [real, setReal] = useState(true);
+  const [data, setData] = useState<DocumentData>(SAMPLE_DATA);
   // the debug panel can override what came with the props
   const [outcome, setOutcome] = useState(props.outcome ?? 'success');
   const [demo, setDemo] = useState(props.demo ?? false);
@@ -108,6 +113,7 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
   useEffect(() => {
     if (step !== 'camera') return;
     let cancelled = false;
+    if (real) warmUp(); // the engine and the model load while the user is aiming
     setCamera('pending');
     const md = navigator.mediaDevices;
     if (!md?.getUserMedia) {
@@ -130,7 +136,7 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
       cancelled = true;
       stopCamera();
     };
-  }, [step, stopCamera]);
+  }, [step, stopCamera, real]);
 
   const applyTorch = useCallback((on: boolean) => {
     // inside the app the torch is switched natively; the camera track is tried as well (WebKit 17.5+, Android Chrome)
@@ -222,15 +228,29 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
     );
   }, [step, photo]);
 
-  // mocked recognition
+  // Recognition. A real photo is read on the device; the result is shown no earlier than `scanMs`, so the
+  // scanning state never flashes by. The sample and the forced error keep the mock.
   useEffect(() => {
-    if (step !== 'scanning' || hold || scanMs <= 0) return;
-    const t = window.setTimeout(() => {
-      haptic(outcome === 'success' ? 'success' : 'error');
-      setStep(outcome === 'success' ? 'result' : 'error');
-    }, scanMs);
-    return () => window.clearTimeout(t);
-  }, [step, outcome, scanMs, hold]);
+    if (step !== 'scanning' || hold || scanMs <= 0 || !photo) return;
+    const ctrl = new AbortController();
+    const wait = new Promise<void>((res) => window.setTimeout(res, scanMs));
+    const isSample = !photo.revoke;
+    const job: Promise<DocumentData | null> =
+      outcome === 'error'
+        ? Promise.resolve(null)
+        : real && !isSample
+          ? recognize(photo.src, { signal: ctrl.signal })
+              .then((r) => r.data)
+              .catch(() => null)
+          : Promise.resolve(SAMPLE_DATA);
+    Promise.all([job, wait]).then(([found]) => {
+      if (ctrl.signal.aborted) return;
+      if (found) setData(found);
+      haptic(found ? 'success' : 'error');
+      setStep(found ? 'result' : 'error');
+    });
+    return () => ctrl.abort();
+  }, [step, outcome, scanMs, hold, photo, real]);
 
   /** Debug: jump straight to a state. States with a photo take the current one or the sample. */
   const jump = async (target: DebugCase, src?: string) => {
@@ -375,6 +395,8 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
           onScanMs={setScanMs}
           density={density}
           onDensity={setDensity}
+          real={real}
+          onReal={setReal}
         />
       )}
 
@@ -391,7 +413,7 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
             <span className={s.avatar} aria-hidden="true">
               <span className={`${s.icon} ${s.iconUser}`} />
             </span>
-            <p className={s.name}>OMURBEK KYZY YMYT</p>
+            <p className={s.name}>{data.name}</p>
             <p className={s.check}>
               Сверьте данные с документом
               <br />и подтвердите их
@@ -399,16 +421,16 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
           </div>
           <p className={s.doc}>
             <span className={s.docIcon} aria-hidden="true" />
-            <span>Загран паспорт</span>
+            <span>{data.docLabel}</span>
             <span aria-hidden="true">∙</span>
-            <b>ID3184520</b>
+            <b>{data.number}</b>
           </p>
           <dl className={s.fields}>
             {[
-              ['Дата рождения', '2 сен 1995'],
-              ['Пол', 'Женский'],
-              ['Гражданство', 'Кыргызстан'],
-              ['Срок окончания', '12 авг 2031'],
+              ['Дата рождения', data.birthDate],
+              ['Пол', data.sex],
+              ['Гражданство', data.nationality],
+              ['Срок окончания', data.expiry],
             ].map(([k, v]) => (
               <div key={k} className={s.field}>
                 <dt>{k}</dt>

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * «Частицы» (Figma 992:78537): tiny round dots on a 7 px lattice over the dimmed photo: white mixed with the
- * brand yellow and blue (`--scan-dot-*` on the canvas, DS tokens), all translucent. In Figma the whole layer
+ * «Частицы» (Figma 992:78537): small round white dots on a 7 px lattice over the dimmed photo, all translucent.
+ * The colour is `--scan-dot` on the canvas (a DS token). In Figma the whole layer
  * breathes 0.35 → 0.7 → 0.35 in 2 s; here every dot has its own phase, so they twinkle, go out and come back in
  * other cells, and a soft band of brighter dots drifts across like a reading pass.
  *
@@ -14,10 +14,8 @@ const PITCH = 7; // px between lattice nodes, as in the Figma vector
 export const DENSITY = 0.44;
 const PERIOD: [number, number] = [1400, 2600]; // ms of one appear → glow → disappear life
 
-type Dot = { x: number; y: number; r: number; born: number; life: number; on: boolean; seed: number; tone: 0 | 1 | 2 };
+type Dot = { x: number; y: number; r: number; born: number; life: number; on: boolean; seed: number };
 
-/** Half of the dots are white, the rest split between yellow and blue. */
-const toneOf = (v: number): Dot['tone'] => (v < 0.5 ? 0 : v < 0.75 ? 1 : 2);
 const TAU = Math.PI * 2;
 
 function rnd(i: number) {
@@ -61,15 +59,11 @@ export function ScanParticles({
       d.life = PERIOD[0] + rnd(n + 0.5) * (PERIOD[1] - PERIOD[0]);
       // the first generation starts mid-life so the photo is not empty for the first second
       d.born = first ? now - rnd(n + 0.25) * d.life : now;
-      d.r = 0.8 + rnd(n + 0.75) * 0.5;
-      d.tone = toneOf(rnd(n + 0.33));
+      d.r = 1 + rnd(n + 0.75) * 0.5;
     };
 
     // colours come from CSS, so they stay DS tokens
-    const css = getComputedStyle(canvas);
-    const tones = ['--scan-dot-white', '--scan-dot-yellow', '--scan-dot-blue'].map((v, i) => css.getPropertyValue(v).trim() || ['#fff', '#ffdd2d', '#2787fb'][i]);
-    // the coloured dots are a little more see-through than the white ones, and blue needs more to read on a dark photo
-    const strength = [1, 0.85, 0.95];
+    const color = getComputedStyle(canvas).getPropertyValue('--scan-dot').trim() || '#fff';
 
     const build = () => {
       // Layout size, not getBoundingClientRect: the photo flies in under a transform, and the transformed box
@@ -89,7 +83,7 @@ export function ScanParticles({
       const now = performance.now();
       for (let r = 0; r < rows; r++)
         for (let c = 0; c < cols; c++) {
-          const d: Dot = { x: ox + c * PITCH, y: oy + r * PITCH, r: 0.8, born: 0, life: 2000, on: false, seed: 0, tone: 0 };
+          const d: Dot = { x: ox + c * PITCH, y: oy + r * PITCH, r: 0.8, born: 0, life: 2000, on: false, seed: 0 };
           roll(d, now, true);
           dots.push(d);
         }
@@ -97,7 +91,7 @@ export function ScanParticles({
 
     const draw = (now: number) => {
       ctx.clearRect(0, 0, w, h);
-      let tone = -1;
+      ctx.fillStyle = color;
       // a diagonal band, one pass in 2.4 s: dots inside it are brighter
       const span = w + h;
       const band = ((now % 2400) / 2400) * (span + 160) - 80;
@@ -113,11 +107,7 @@ export function ScanParticles({
         const lift = dist < 80 ? 1 - dist / 80 : 0;
         const a = env * (0.4 + 0.3 * (d.seed / FILL) + 0.3 * lift);
         if (a < 0.02) continue;
-        if (d.tone !== tone) {
-          tone = d.tone;
-          ctx.fillStyle = tones[tone];
-        }
-        ctx.globalAlpha = Math.min(0.9, a) * strength[tone];
+        ctx.globalAlpha = Math.min(0.9, a);
         ctx.beginPath();
         ctx.arc(d.x, d.y, d.r, 0, TAU);
         ctx.fill();
