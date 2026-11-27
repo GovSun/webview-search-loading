@@ -9,7 +9,18 @@ npm run build          # dist/
 npm run build:single   # dist-single/index.html, всё в одном файле
 ```
 
-Живая версия: https://govsun.github.io/webview-search-loading/
+## Ссылки
+
+| Экран | Адрес |
+| --- | --- |
+| Загрузка «Ищем авиабилеты» | https://govsun.github.io/mtravel-webviews/webview-search-loading/ |
+| Результаты поиска поездов | https://govsun.github.io/mtravel-webviews/webview-search-loading/?mode=train |
+| Скан паспорта | https://govsun.github.io/mtravel-webviews/webview-search-loading/?mode=scan |
+| Скан паспорта, ошибка распознавания | https://govsun.github.io/mtravel-webviews/webview-search-loading/?mode=scan&result=error |
+| Скан паспорта с образцом вместо камеры | https://govsun.github.io/mtravel-webviews/webview-search-loading/?mode=scan&demo=1 |
+| Все вебвью MTravel | https://govsun.github.io/mtravel-webviews/ |
+
+Сюда сборку выкладывает `../webviews-site/publish.sh`. Камере нужен HTTPS, поэтому скан паспорта на телефоне проверяют по этим адресам, а не по локальному IP.
 
 Каждый пуш в `main` собирает `dist/` и публикует его на GitHub Pages (`.github/workflows/pages.yml`, в настройках репозитория Pages → Source: GitHub Actions). Пути в сборке относительные, поэтому сайт работает по адресу `https://<user>.github.io/<repo>/`.
 
