@@ -5,6 +5,7 @@ import { StatusBar } from './preview/StatusBar';
 import { SearchLoadingScreen } from './screens/SearchLoadingScreen';
 import { TrainResultsScreen } from './screens/TrainResultsScreen';
 import { PassportScanScreen } from './screens/PassportScan/PassportScanScreen';
+import { nativeBack } from './screens/PassportScan/native';
 import s from './preview/Preview.module.css';
 
 const PHONE = '(max-width: 480px)';
@@ -35,7 +36,8 @@ export default function App() {
       sample: q.get('sample') === 'portrait' ? ('portrait' as const) : ('landscape' as const),
       scanMs: Number(q.get('ms')) || undefined,
       demo: !phone || q.get('demo') === '1',
-      onClose: () => history.back(),
+      debug: q.get('debug') !== '0',
+      onClose: () => void (nativeBack() || history.back()),
     };
     if (phone) {
       return (

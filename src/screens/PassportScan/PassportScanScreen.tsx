@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Appbar, BottomSheet, Button, IconButton } from '@mtravel/ui';
+import { DebugPanel, type DebugCase } from './DebugPanel';
 import { fitPhoto } from './fit';
 import { haptic, nativeTorch } from './native';
 import { ScanParticles } from './ScanParticles';
@@ -27,6 +28,8 @@ export type PassportScanScreenProps = {
   sample?: 'landscape' | 'portrait';
   /** How long the recognition takes in the demo, ms. */
   scanMs?: number;
+  /** Developer panel with the cases. `?debug=0` hides it. */
+  debug?: boolean;
 };
 
 const DESIGN_W = 393;
@@ -59,7 +62,15 @@ function Corners({ width, height, className }: { width: number; height: number; 
   );
 }
 
-export function PassportScanScreen({ statusBar, onClose, outcome = 'success', demo = false, sample = 'landscape', scanMs = 3600 }: PassportScanScreenProps) {
+export function PassportScanScreen(props: PassportScanScreenProps) {
+  const { statusBar, onClose, debug = false } = props;
+  const [scanMs, setScanMs] = useState(props.scanMs ?? 3600);
+  // the debug panel can override what came with the props
+  const [outcome, setOutcome] = useState(props.outcome ?? 'success');
+  const [demo, setDemo] = useState(props.demo ?? false);
+  const [sample, setSample] = useState(props.sample ?? 'landscape');
+  /** Debug: the scanning state stays until another case is chosen. */
+  const [hold, setHold] = useState(false);
   const [step, setStep] = useState<Step>('camera');
   const [camera, setCamera] = useState<Camera>('pending');
   const [torch, setTorch] = useState(false);
@@ -117,7 +128,8 @@ export function PassportScanScreen({ statusBar, onClose, outcome = 'success', de
   }, [step, stopCamera]);
 
   const applyTorch = useCallback((on: boolean) => {
-    if (nativeTorch(on)) return;
+    // inside the app the torch is switched natively; the camera track is tried as well (WebKit 17.5+, Android Chrome)
+    nativeTorch(on);
     const track = streamRef.current?.getVideoTracks()[0];
     const caps = track?.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean }) | undefined;
     if (track && caps?.torch) track.applyConstraints({ advanced: [{ torch: on } as MediaTrackConstraintSet] }).catch(() => undefined);
@@ -133,6 +145,7 @@ export function PassportScanScreen({ statusBar, onClose, outcome = 'success', de
 
   const startScan = useCallback(
     (p: Photo) => {
+      setHold(false);
       if (torch) {
         applyTorch(false);
         setTorch(false);
@@ -178,13 +191,27 @@ export function PassportScanScreen({ statusBar, onClose, outcome = 'success', de
 
   // mocked recognition
   useEffect(() => {
-    if (step !== 'scanning') return;
+    if (step !== 'scanning' || hold || scanMs <= 0) return;
     const t = window.setTimeout(() => {
       haptic(outcome === 'success' ? 'success' : 'error');
       setStep(outcome === 'success' ? 'result' : 'error');
     }, scanMs);
     return () => window.clearTimeout(t);
-  }, [step, outcome, scanMs]);
+  }, [step, outcome, scanMs, hold]);
+
+  /** Debug: jump straight to a state. States with a photo take the current one or the sample. */
+  const jump = async (target: DebugCase, src?: string) => {
+    if (target !== 'camera' && (!photo || (src !== undefined && photo.src !== src))) {
+      const next = src ?? sampleSrc;
+      const size = await loadSize(next).catch(() => ({ width: 4, height: 3 }));
+      setPhoto((prev) => {
+        if (prev?.revoke) URL.revokeObjectURL(prev.src);
+        return { src: next, ...size };
+      });
+    }
+    setHold(target === 'scanning');
+    setStep(target);
+  };
 
   const retake = () => {
     haptic('light');
@@ -299,6 +326,25 @@ export function PassportScanScreen({ statusBar, onClose, outcome = 'success', de
         statusBar={statusBar}
         left={<IconButton variant="glass-light" size={40} radius="full" aria-label="Закрыть" icon={<span className={`${s.icon} ${s.iconClose}`} />} onClick={close} />}
       />
+
+      {debug && (
+        <DebugPanel
+          current={step}
+          onCase={(id) => jump(id)}
+          failNext={outcome === 'error'}
+          onFailNext={(v) => setOutcome(v ? 'error' : 'success')}
+          portrait={sample === 'portrait'}
+          onPortrait={(v) => {
+            setSample(v ? 'portrait' : 'landscape');
+            // the photo on screen is the sample: swap it right away to compare the two formats
+            if (step !== 'camera' && photo && !photo.revoke) jump(step, v ? samplePortrait : sampleLandscape);
+          }}
+          demo={demo}
+          onDemo={setDemo}
+          scanMs={scanMs}
+          onScanMs={setScanMs}
+        />
+      )}
 
       <BottomSheet
         open={step === 'result'}
