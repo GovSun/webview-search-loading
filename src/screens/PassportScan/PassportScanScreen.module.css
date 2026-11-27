@@ -273,6 +273,10 @@
   background: var(--color-bg-constant-scrim-muted);
 }
 .particles {
+  /* dot colours of the canvas: white mixed with the brand yellow (#ffdd2d) and blue (#2787fb) */
+  --scan-dot-white: var(--color-icon-inverse-constant-primary);
+  --scan-dot-yellow: var(--button-bg-primary-default);
+  --scan-dot-blue: var(--color-icon-accent);
   position: absolute;
   inset: 0;
   width: 100%;

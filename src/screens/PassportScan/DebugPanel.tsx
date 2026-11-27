@@ -23,7 +23,17 @@ type Props = {
   /** Recognition time, ms; 0 = until another case is chosen. */
   scanMs: number;
   onScanMs: (ms: number) => void;
+  /** Share of lattice nodes with a particle, 0…1. */
+  density: number;
+  onDensity: (v: number) => void;
 };
+
+const DENSITIES: [number, string][] = [
+  [0.15, 'Мало'],
+  [0.44, 'Средне'],
+  [0.7, 'Много'],
+  [1, 'Все'],
+];
 
 const TIMES: [number, string][] = [
   [3600, '4 с'],
@@ -44,7 +54,7 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
 }
 
 /** Small developer panel: jump to any state of the scan, choose how a shot ends. `?debug=0` hides it. */
-export function DebugPanel({ current, onCase, failNext, onFailNext, portrait, onPortrait, demo, onDemo, scanMs, onScanMs }: Props) {
+export function DebugPanel({ current, onCase, failNext, onFailNext, portrait, onPortrait, demo, onDemo, scanMs, onScanMs, density, onDensity }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -100,6 +110,24 @@ export function DebugPanel({ current, onCase, failNext, onFailNext, portrait, on
               </button>
             ))}
           </div>
+          <p className={s.label}>Количество частиц</p>
+          <div role="radiogroup" aria-label="Количество частиц" className={s.times}>
+            {DENSITIES.map(([v, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={v === density} className={s.time} onClick={() => onDensity(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <input
+            className={s.range}
+            type="range"
+            min={2}
+            max={100}
+            step={1}
+            value={Math.round(density * 100)}
+            aria-label="Количество частиц, процент узлов сетки"
+            onChange={(e) => onDensity(Number(e.target.value) / 100)}
+          />
           <div className={s.sep} />
           <Switch label="Съёмка заканчивается ошибкой" checked={failNext} onChange={onFailNext} />
           <Switch label="Портретное фото (образец)" checked={portrait} onChange={onPortrait} />

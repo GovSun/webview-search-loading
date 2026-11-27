@@ -3,7 +3,7 @@ import { Appbar, BottomSheet, Button, IconButton } from '@mtravel/ui';
 import { DebugPanel, type DebugCase } from './DebugPanel';
 import { fitPhoto } from './fit';
 import { haptic, nativeTorch } from './native';
-import { ScanParticles } from './ScanParticles';
+import { DENSITY, ScanParticles } from './ScanParticles';
 import sampleLandscape from '../../assets/scan/sample-landscape.jpg';
 import samplePortrait from '../../assets/scan/sample-portrait.jpg';
 import frameUrl from '../../assets/scan/frame.svg';
@@ -65,6 +65,7 @@ function Corners({ width, height, className }: { width: number; height: number; 
 export function PassportScanScreen(props: PassportScanScreenProps) {
   const { statusBar, onClose, debug = false } = props;
   const [scanMs, setScanMs] = useState(props.scanMs ?? 3600);
+  const [density, setDensity] = useState(DENSITY);
   // the debug panel can override what came with the props
   const [outcome, setOutcome] = useState(props.outcome ?? 'success');
   const [demo, setDemo] = useState(props.demo ?? false);
@@ -311,7 +312,7 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
               <img className={s.photoImg} src={photo.src} alt="Снимок документа" />
               <div className={s.scrim} aria-hidden="true" />
               {/* stays mounted after the scan so the dots fade out instead of vanishing */}
-              <ScanParticles className={s.particles} data-on={step === 'scanning' || undefined} paused={step !== 'scanning'} />
+              <ScanParticles className={s.particles} density={density} data-on={step === 'scanning' || undefined} paused={step !== 'scanning'} />
               {step === 'error' && <Corners className={s.corners} width={fit.width} height={fit.height} />}
             </div>
           )}
@@ -366,6 +367,8 @@ export function PassportScanScreen(props: PassportScanScreenProps) {
           onDemo={setDemo}
           scanMs={scanMs}
           onScanMs={setScanMs}
+          density={density}
+          onDensity={setDensity}
         />
       )}
 

@@ -193,10 +193,28 @@
   color: inherit;
   font: inherit;
   font-variant-numeric: tabular-nums;
+  text-align: center;
   cursor: pointer;
 }
 
 .time[aria-checked='true'] {
   background: var(--button-bg-primary-default);
   color: var(--button-text-primary);
+}
+
+.times + .label,
+.sep + .label {
+  margin-top: 2px;
+}
+
+.times:not(:last-child) {
+  margin-bottom: 8px;
+}
+
+.range {
+  display: block;
+  width: calc(100% - 16px);
+  height: 28px;
+  margin: 0 8px;
+  accent-color: var(--button-bg-primary-default);
 }
