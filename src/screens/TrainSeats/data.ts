@@ -57,9 +57,8 @@ export function caption(car: CarType, selected: readonly number[]): string {
   if (n === 0) return car === 'vipcoupe' ? 'Выберите купе' : 'Выберите места на схеме';
   const sorted = asc(selected);
   if (car === 'vipcoupe') return `Купе ${joinAnd(sorted)} · до ${COUPE_CAPACITY * n} человек`;
-  const count = `${n} ${pluralize(n, ['место', 'места', 'мест'])}`;
-  // Figma shows no numbers for Стандарт; Люкс and VIP list them
-  return car === 'standard' ? count : `${count}: ${sorted.join(', ')}`;
+  // only the count, never the seat numbers: «2 места», not «2 места: 5, 6» (the scheme already shows which ones)
+  return `${n} ${pluralize(n, ['место', 'места', 'мест'])}`;
 }
 
 export const limitOf = (car: CarType) => (car === 'vipcoupe' ? LIMIT.coupes : LIMIT.seats);

@@ -92,16 +92,16 @@ for (const [car, free, total] of [['standard', 46, 52], ['lux', 37, 51], ['vip',
 }
 await p.close();
 
-// ---- Люкс / VIP captions with numbers
+// ---- Люкс / VIP captions: only the count, no seat numbers
 p = await open('car=lux&note=1');
 await tap(p, seat(p, 6)); await tap(p, seat(p, 5)); await settle(p);
 eq('lux: price', await price(p), '1 000');
-eq('lux: caption sorted', await caption(p), '2 места: 5, 6');
+eq('lux: caption is the count only', await caption(p), '2 места');
 await p.close();
 p = await open('car=vip');
 await tap(p, seat(p, 22)); await tap(p, seat(p, 21)); await settle(p);
 eq('vip: price', await price(p), '1 600');
-eq('vip: caption', await caption(p), '2 места: 21, 22');
+eq('vip: caption is the count only', await caption(p), '2 места');
 await p.close();
 
 // ---- VIP-купе

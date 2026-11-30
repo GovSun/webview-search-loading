@@ -100,8 +100,8 @@ thin groups with a regular space and the som sign `⃀` (U+20C0): «1 000 ⃀»,
   This limit is a prototype assumption — keep it in one constant.
 - Footer:
   - nothing selected: «0 ⃀» + «Выберите места на схеме» («Выберите купе» for VIP-купе), button disabled;
-  - Стандарт: «300 ⃀» + «2 места»; Люкс / VIP: «1 000 ⃀» + «2 места: 5, 6»; VIP-купе: «6 000 ⃀» + «Купе 5 · до 6
-    человек», two: «12 000 ⃀» + «Купе 4 и 5 · до 12 человек». (Стандарт in Figma has no numbers — follow Figma.)
+  - Стандарт: «300 ⃀» + «2 места»; Люкс / VIP: «1 000 ⃀» + «2 места» (only the count, never the seat numbers); VIP-купе: «6 000 ⃀» + «Купе 5 · до 6
+    человек», two: «12 000 ⃀» + «Купе 4 и 5 · до 12 человек».
   - The sum animates when it changes (DS RollingNumber / SwapNumber if one fits the footer price, else a short
     vertical swap ≤ 240 ms); the caption cross-fades.
 - «Продолжить» → booking: button `loading`, seats are not tappable, ~1.2 s (debug-adjustable). Outcomes (debug):
