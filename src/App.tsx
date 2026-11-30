@@ -5,7 +5,8 @@ import { StatusBar } from './preview/StatusBar';
 import { SearchLoadingScreen } from './screens/SearchLoadingScreen';
 import { TrainResultsScreen } from './screens/TrainResultsScreen';
 import { PassportScanScreen } from './screens/PassportScan/PassportScanScreen';
-import { nativeBack } from './screens/PassportScan/native';
+import { TrainSeatsScreen, readSeatsParams } from './screens/TrainSeats/TrainSeatsScreen';
+import { nativeBack } from './lib/native';
 import s from './preview/Preview.module.css';
 
 const PHONE = '(max-width: 480px)';
@@ -51,6 +52,25 @@ export default function App() {
         <div className={`${s.device} ${s.deviceTall}`}>
           <PassportScanScreen statusBar={<StatusBarMock />} {...props} />
           <span aria-hidden="true" className={s.homeLight} />
+        </div>
+      </div>
+    );
+  }
+
+  // `?mode=seats`: the train seat selection (Figma «ЖД Поезда» → «Выбор места»). `?car=`, `?scenario=`, `?booking=`, `?debug=0`.
+  if (readParams().mode === 'seats') {
+    const props = readSeatsParams();
+    if (phone) {
+      return (
+        <div className={s.full}>
+          <TrainSeatsScreen {...props} />
+        </div>
+      );
+    }
+    return (
+      <div className={s.stage}>
+        <div className={`${s.device} ${s.deviceTall}`}>
+          <TrainSeatsScreen statusBar={<StatusBarMock />} homeIndicator {...props} />
         </div>
       </div>
     );

@@ -3,7 +3,7 @@ import { Appbar, BottomSheet, Button, IconButton } from '@mtravel/ui';
 import { DebugPanel, type DebugCase } from './DebugPanel';
 import { fitPhoto } from './fit';
 import { SAMPLE_DATA, type DocumentData } from './mrz';
-import { haptic, nativeTorch } from './native';
+import { haptic, nativeTorch } from '../../lib/native';
 import { recognize, warmUp } from './recognize';
 import { DENSITY, ScanParticles } from './ScanParticles';
 import sampleLandscape from '../../assets/scan/sample-landscape.jpg';

@@ -1,0 +1,13 @@
+import { launch, phone, open, QA, state, sleep, cdp } from './lib.mjs';
+const b = await launch(); const { page } = await phone(b);
+await open(page, '&car=standard');
+const info = () => page.evaluate(() => { const d = document.querySelector('[role=dialog]:not([aria-label=Debug])'); const r = d?.getBoundingClientRect(); return d ? { top: Math.round(r.top), hidden: d.closest('[aria-hidden=true],[inert]') ? 'hidden/inert' : 'exposed', vis: getComputedStyle(d).visibility, pe: getComputedStyle(d).pointerEvents, btns: [...d.querySelectorAll('button')].map(b=>b.textContent||b.getAttribute('aria-label')) } : null; });
+console.log('closed initially', await info());
+const note = page.getByRole('button', { name: /Невозвратный/ }); const nb = await note.boundingBox();
+await page.touchscreen.tap(nb.x+nb.width/2, nb.y+nb.height/2); await sleep(700); console.log('open', await info());
+await page.keyboard.press('Escape'); await sleep(700); console.log('after Esc', await info());
+await page.touchscreen.tap(nb.x+nb.width/2, nb.y+nb.height/2); await sleep(900); console.log('re-tap note', await info());
+await page.screenshot({ path: QA + '/shots/42-after-esc-retap.png' });
+await page.keyboard.press('Escape'); await sleep(700);
+await note.focus(); await page.keyboard.press('Enter'); await sleep(900); console.log('Enter on note', await info());
+console.log(page.logs); await b.close();

@@ -1,0 +1,263 @@
+/*
+ * Layout of the seat screen (Figma «ЖД Поезда» → «Выбор места»). The components are the DS ones (Appbar, Divider, Cell,
+ * FloatingContainer, Button, BottomSheet, Snackbar); this file places them and draws the screen's own content:
+ * the wagon row, the legend, the hint.
+ */
+.screen {
+  /* the plane screen's own tokens.css redefines these three; here the DS values apply (as on the train results screen) */
+  --color-text-primary: var(--color-base-black-1000);
+  --color-text-tertiary: var(--color-base-gray-500);
+  --color-icon-primary: var(--color-base-black-900);
+  /* component tokens resolve at :root, so the three above must be re-applied to the ones that read them */
+  --control-text-default: var(--color-text-primary);
+  --control-text-tertiary: var(--color-text-tertiary);
+  --nav-text-title: var(--color-text-primary);
+  --safe-t: var(--appbar-safe-top, env(safe-area-inset-top, 0px));
+  --bar-h: calc(var(--safe-t) + 64px); /* status-bar zone + the Appbar's 64 */
+  --floating-container-safe-bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
+
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* what a rubber-band pull shows: white above the appbar, the page grey below the last row */
+  background: linear-gradient(var(--color-bg-surface) 50%, var(--color-bg-sunken-subtle) 50%);
+  color: var(--color-text-primary);
+  /* no double-tap zoom, no text selection or iOS callout outside the seats (the DS sheet keeps its own rules) */
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The page scrolls as a whole; the Appbar and the legend stick, the footer is fixed to the screen. */
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  /* a focused seat is never under the sticky appbar + legend or behind the footer */
+  scroll-padding-top: calc(var(--bar-h) + 44px);
+  scroll-padding-bottom: calc(var(--footer-h, 110px) + 8px);
+}
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+/* ---------- wagon row (Figma: padding 16, gap 16) ---------- */
+.wagon {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-lg);
+  padding: var(--spacing-lg);
+  background: var(--control-bg-on-surface);
+}
+.wagonLeft {
+  display: flex;
+  flex: 0 1 120px; /* 120 at 393; narrower screens take from it, never below «Вагон 15» */
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  min-width: min-content;
+}
+.wagonTitle {
+  color: var(--color-text-primary);
+  font: var(--font-im-20-b);
+  letter-spacing: var(--tracking-im-20-b);
+  white-space: nowrap;
+}
+.wagonClass {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  min-height: 20px;
+  color: var(--control-text-default);
+  font: var(--font-im-14-r);
+  letter-spacing: var(--tracking-im-14-r);
+  white-space: nowrap;
+}
+.carIcon {
+  flex: none;
+  color: var(--control-icon-tertiary);
+}
+.vline {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  min-height: 42.5px; /* no token: Figma hairline height */
+  background: var(--divider-border-default);
+}
+.wagonCols {
+  display: flex;
+  flex: 1 1 0;
+  gap: var(--spacing-xs);
+  min-width: 0;
+}
+.col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--spacing-xs);
+  min-width: 0;
+}
+.colBig {
+  color: var(--control-text-default);
+  font: var(--font-im-16-sb);
+  letter-spacing: var(--tracking-im-16-sb);
+  white-space: nowrap;
+}
+.colSmall {
+  color: var(--control-text-secondary);
+  font: var(--font-im-14-r);
+  letter-spacing: var(--tracking-im-14-r);
+  /* may wrap to two lines on a narrow phone instead of being clipped */
+}
+/* the Figma frame (393) keeps «мест свободно» on one line: the text is 2 px wider than its column and ends at the padding */
+@media (min-width: 393px) {
+  .colSmall {
+    white-space: nowrap;
+  }
+}
+
+/* a 1 px mark right above the legend: when it is under the appbar the legend is stuck (IntersectionObserver in the screen) */
+.sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+  pointer-events: none;
+}
+
+/* ---------- legend: sticks under the Appbar, a hairline shows while it is stuck ---------- */
+.legend {
+  position: sticky;
+  top: var(--bar-h);
+  z-index: 25;
+  display: flex;
+  gap: var(--spacing-lg);
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: var(--color-bg-surface);
+}
+.legend::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 1px;
+  background: var(--divider-border-default);
+  opacity: 0;
+  transition: opacity calc(var(--motion-duration-fast) * var(--motion-scale)) var(--motion-ease-standard);
+  pointer-events: none;
+}
+.legend[data-stuck]::after {
+  opacity: 1;
+}
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 6px; /* no token: Figma legend gap 6 */
+  height: 20px;
+  color: var(--control-text-default);
+  font: var(--font-im-12-m);
+  letter-spacing: var(--tracking-im-12-m);
+}
+.legendChair {
+  flex: none;
+}
+.legendItem[data-state='free'] .legendChair {
+  color: var(--color-bg-sunken-strong);
+}
+.legendItem[data-state='occupied'] .legendChair {
+  color: var(--control-bg-disabled);
+}
+.legendItem[data-state='selected'] .legendChair {
+  color: var(--control-bg-accent);
+}
+
+/* ---------- page: note, scheme, hint ---------- */
+.page {
+  background: var(--color-bg-sunken-subtle); /* opaque: the .screen gradient (for the rubber-band) must not show through the scheme */
+  padding: var(--spacing-lg) 0 calc(var(--footer-h, 110px) + 24px);
+}
+.page:not([data-note]) {
+  padding-top: 24px;
+}
+.noteWrap {
+  padding: 0 var(--spacing-lg);
+  margin-bottom: 24px;
+}
+.schemeWrap {
+  position: relative;
+}
+
+/* the hint rail: the 56 px column to the right of the 280 px scheme, text reads top → bottom */
+.hint {
+  position: absolute;
+  top: 57px; /* no token: Figma hint position */
+  right: 0;
+  left: calc(50% + 140px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-sm);
+  color: var(--color-text-tertiary);
+  opacity: 1;
+  transition: opacity calc(200ms * var(--motion-scale)) var(--motion-ease-standard);
+  pointer-events: none;
+}
+.hint[data-gone] {
+  opacity: 0;
+}
+.hintText {
+  font: var(--font-im-12-r);
+  letter-spacing: var(--tracking-im-12-r);
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+/* ---------- footer: the DS FloatingContainer, fixed to the screen ---------- */
+.footer {
+  --floating-container-action-width: 148px; /* Figma «Выбор места»: the button is 148 at 393 */
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+}
+
+/* the caption cross-fade: the old text fades out on top of the new one */
+.fade {
+  position: relative;
+  display: block;
+}
+/* below 393 a long caption («5 мест: 17, 18, 22, 23, 24», «Купе 4 и 5 · до 12 человек») can wrap next to the button: always reserve
+   two lines there, so the footer keeps one height whatever the caption says (no jump of the page under the finger) */
+@media (max-width: 392px) {
+  .fade {
+    min-height: 2.3em; /* two lines of the caption's IM-14 line height (1.15) */
+  }
+}
+.ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+/* ---------- Bottom Sheet rows ---------- */
+.rules {
+  padding: 0 0 var(--spacing-sm);
+}
+.rulesNote {
+  padding: var(--spacing-sm) var(--spacing-lg) 0;
+  color: var(--color-text-tertiary);
+  font: var(--font-im-12-r);
+  letter-spacing: var(--tracking-im-12-r);
+}

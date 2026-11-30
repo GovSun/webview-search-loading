@@ -5,7 +5,9 @@
 type Msg =
   | { type: 'haptic'; style: 'light' | 'soft' | 'success' | 'error' }
   | { type: 'torch'; on: boolean }
-  | { type: 'back' };
+  | { type: 'back' }
+  | { type: 'cta'; action: 'checkout' }
+  | { type: 'statusBar'; style: 'light' | 'dark' };
 
 function post(msg: Msg): boolean {
   const h = (window as unknown as { webkit?: { messageHandlers?: { mbank?: { postMessage: (m: unknown) => void } } } }).webkit
@@ -40,3 +42,9 @@ export function haptic(style: Extract<Msg, { type: 'haptic' }>['style'] = 'light
 export const nativeTorch = (on: boolean) => post({ type: 'torch', on });
 
 export const nativeBack = () => post({ type: 'back' });
+
+/** The booking is done: the app opens its checkout (same message as the excursion detail's `cta('checkout')`). */
+export const nativeCheckout = () => post({ type: 'cta', action: 'checkout' });
+
+/** Status-bar content colour: `dark` over a white appbar, `light` to hand back to the host's default. */
+export const nativeStatusBar = (style: 'light' | 'dark') => post({ type: 'statusBar', style });

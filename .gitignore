@@ -4,3 +4,8 @@ dist-single/
 *.tsbuildinfo
 .DS_Store
 test-results/
+
+# generated screenshots (re-create with scripts/seats-shot.mjs and the QA scripts)
+docs/train-seats/shots/
+docs/train-seats/qa/shots/
+docs/train-seats/qa/docs/

@@ -1,0 +1,310 @@
+/*
+ * The car scheme (Figma car_scheme Size=280) and its parts. Everything is positioned in scheme px from cars.ts.
+ * Colours and type are DS tokens; the geometry (46 × 14 couplings, radius 22 / 15, 40 × 40 seats) is the Figma drawing.
+ */
+.scheme {
+  --_body: color-mix(in srgb, var(--control-bg-accent) 25%, transparent); /* Figma: control/bg/accent at 25 % */
+  position: relative;
+  width: 280px;
+  margin: 0 auto;
+}
+
+.body,
+.coupling,
+.cabin {
+  position: absolute;
+  pointer-events: none;
+}
+.body {
+  inset: 14px 0;
+  border-radius: 22px; /* no token: Figma car body, cabin radius 15 + 7 ring */
+  background: var(--_body);
+}
+.coupling {
+  left: 117px;
+  width: 46px;
+  height: 14px;
+  background: var(--_body);
+}
+.couplingTop {
+  top: 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+}
+.couplingBottom {
+  bottom: 0;
+  border-radius: 0 0 var(--radius-xs) var(--radius-xs);
+}
+.cabin {
+  top: 21px;
+  bottom: 21px;
+  left: 7px;
+  width: 266px;
+  border-radius: 15px; /* no token: Figma cabin */
+  background: var(--color-bg-surface);
+}
+
+.divider {
+  position: absolute;
+  left: 7px;
+  width: 266px;
+  height: 1px;
+  background: var(--divider-border-default);
+  pointer-events: none;
+}
+
+.tables {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 18px;
+  pointer-events: none;
+}
+.table {
+  position: absolute;
+  width: 92px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  background: var(--color-bg-sunken-subtle);
+  color: var(--color-text-tertiary);
+  font: var(--font-im-12-r);
+  letter-spacing: var(--tracking-im-12-r);
+  line-height: 18px;
+  text-align: center;
+}
+
+.wc {
+  position: absolute;
+  display: grid;
+  width: 108px;
+  height: 52px;
+  place-items: center;
+  border: 1px solid var(--divider-border-default);
+  color: var(--control-text-disabled);
+  font: var(--font-im-16-r);
+  letter-spacing: var(--tracking-im-16-r);
+  pointer-events: none;
+}
+.wc[data-side='right'] {
+  border-right: 0;
+}
+.wc[data-side='left'] {
+  border-left: 0;
+}
+
+.service {
+  position: absolute;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  color: var(--control-text-disabled);
+  pointer-events: none;
+}
+
+/* ---------- seat (uz_seat Size=40) ---------- */
+.seat,
+.coupe {
+  --_press-in: calc(var(--motion-duration-instant) * var(--motion-scale) * 0.7); /* 70 ms: a quick tap still shows the press */
+  --_press-out: calc(var(--motion-duration-base) * var(--motion-scale));
+  --_color: calc(var(--motion-duration-fast) * var(--motion-scale));
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation; /* no 300 ms delay; pans still scroll the page */
+  /* feedback on pointer-down is a transition, so a quick second tap reverses from where the seat is */
+  transition: transform var(--_press-out) var(--motion-ease-out);
+}
+.seat {
+  width: 40px;
+  height: 40px;
+}
+.seat[data-pressed] {
+  transform: scale(0.92);
+  transition-duration: var(--_press-in);
+}
+.seat[data-state='free'] {
+  --_chair: var(--color-bg-sunken-strong);
+  --_num: var(--control-text-default);
+}
+.seat[data-state='occupied'] {
+  --_chair: var(--control-bg-disabled);
+  --_num: var(--control-text-disabled);
+}
+.seat[data-state='selected'] {
+  --_chair: var(--control-bg-accent);
+  --_num: var(--control-text-inverse);
+}
+.art {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.chair {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  color: var(--_chair);
+  transition: color var(--_color) var(--motion-ease-standard);
+}
+.num {
+  position: absolute;
+  top: 9px; /* Figma: the number sits 2 px above the box centre; with the backrest on top it sits 8 px lower, away from it */
+  right: 0;
+  left: 0;
+  color: var(--_num);
+  font: var(--font-im-14-s);
+  letter-spacing: var(--tracking-im-14-s);
+  line-height: 16px;
+  text-align: center;
+  transition: color var(--_color) var(--motion-ease-standard);
+}
+.seat[data-back='top'] .num {
+  top: 17px;
+}
+
+/* ---------- compartment (uz_compartment, 242 × 130) ---------- */
+.coupe {
+  width: 242px;
+  height: 130px;
+}
+.coupe[data-pressed] {
+  transform: scale(0.97);
+  transition-duration: var(--_press-in);
+}
+.coupe[data-state='free'] {
+  --_fill: var(--color-bg-surface);
+  --_ring: var(--color-bg-sunken-strong);
+  --_sofa: var(--color-bg-sunken-strong);
+  --_table: var(--color-bg-sunken-subtle);
+  --_title: var(--color-text-primary);
+  --_table-text: var(--color-text-tertiary);
+}
+.coupe[data-state='occupied'] {
+  --_fill: var(--control-bg-disabled);
+  --_ring: transparent;
+  --_sofa: var(--color-bg-sunken-strong);
+  --_table: var(--color-bg-sunken-strong);
+  --_title: var(--control-text-disabled);
+  --_table-text: var(--control-text-disabled);
+}
+.coupe[data-state='selected'] {
+  --_fill: var(--control-bg-accent);
+  --_ring: transparent;
+  --_sofa: var(--control-text-inverse);
+  --_table: var(--color-bg-sunken-subtle);
+  --_title: var(--control-text-inverse);
+  --_table-text: var(--color-text-tertiary);
+}
+.coupeArt {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border-radius: var(--radius-md);
+  background: var(--_fill);
+  box-shadow: inset 0 0 0 1px var(--_ring);
+  transition:
+    background-color var(--_color) var(--motion-ease-standard),
+    box-shadow var(--_color) var(--motion-ease-standard);
+}
+.coupeSvg {
+  position: absolute;
+  top: 10px;
+  left: 40px;
+}
+.sofa {
+  fill: var(--_sofa);
+  transition: fill var(--_color) var(--motion-ease-standard);
+}
+.coupeTable {
+  fill: var(--_table);
+  transition: fill var(--_color) var(--motion-ease-standard);
+}
+.coupeTitle,
+.coupeTableText {
+  position: absolute;
+  right: 0;
+  left: 0;
+  text-align: center;
+  transition: color var(--_color) var(--motion-ease-standard);
+}
+.coupeTitle {
+  top: 9px;
+  color: var(--_title);
+  font: var(--font-im-12-m);
+  letter-spacing: var(--tracking-im-12-m);
+  line-height: 14px;
+}
+.coupeTableText {
+  top: 66px;
+  height: 16px;
+  color: var(--_table-text);
+  font: var(--font-im-12-r);
+  letter-spacing: var(--tracking-im-12-r);
+  line-height: 16px;
+}
+
+/* desktop only: a free seat darkens a little under the pointer */
+@media (hover: hover) and (pointer: fine) {
+  .seat[data-state='free']:not([data-pressed]):hover .chair {
+    color: color-mix(in srgb, var(--color-bg-sunken-strong), var(--color-border-strong) 45%);
+  }
+}
+
+/* Reduced motion: no scale; the press dims the chair a little instead, colours still change */
+@media (prefers-reduced-motion: reduce) {
+  .seat,
+  .coupe {
+    transition: opacity var(--_color) var(--motion-ease-standard);
+  }
+  .seat[data-pressed],
+  .coupe[data-pressed] {
+    transform: none;
+    opacity: 0.85;
+  }
+}
+:global(:root[data-motion='reduce']) .seat,
+:global(:root[data-motion='reduce']) .coupe {
+  transition: opacity var(--_color) var(--motion-ease-standard);
+}
+:global(:root[data-motion='reduce']) .seat[data-pressed],
+:global(:root[data-motion='reduce']) .coupe[data-pressed] {
+  transform: none;
+  opacity: 0.85;
+}
+
+/* ---------- loading (Figma «Загрузка схемы») ---------- */
+.skeleton {
+  width: 240px;
+  margin: 0 auto;
+  padding: 40px 16px 16px;
+  border-radius: var(--radius-xl);
+  background: var(--color-bg-surface);
+}
+.skeletonGrid {
+  display: grid;
+  gap: 10px;
+}
+/* two pairs per row: 88 each, 32 between (the card is 240 with 16 on both sides) */
+.skeletonRow {
+  display: flex;
+  justify-content: space-between;
+}
+.skeletonPair {
+  display: grid;
+  grid-template-columns: 40px 40px;
+  gap: var(--spacing-sm);
+}
+.skeletonCoupes {
+  display: grid;
+  gap: var(--spacing-sm);
+}
