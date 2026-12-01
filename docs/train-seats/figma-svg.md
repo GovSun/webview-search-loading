@@ -1,5 +1,10 @@
 # Seat graphics from Figma (exported SVG, colours replaced by the bound tokens)
 
+**2026-11-30: car_scheme moved to Size=300.** uz_seat Size=44 draws the same chair paths ×1.1 (46.2 × 44, x −1.1,
+y 0.3 / −0.5 with the back on top; number line y 11 / 19). uz_compartment was redrawn: sofas 72 × 28 (paths in
+`src/screens/TrainSeats/Compartment.tsx`), table 72 × 18; in the scheme it is 262 × 140. uz_table 100 × 20, uz_wc 117 × 56,
+uz_service 44 × 44 (icon 20 centred). The Size=40 / 242 × 130 notes below are the previous version.
+
 Exported 2026-11-30 from «ЖД Поезда» (YN4XIpoMGk09u9ylBtDL3o). Draw these as inline SVG with `fill="currentColor"`
 (or CSS variables) so the state can transition; never ship the hex values.
 

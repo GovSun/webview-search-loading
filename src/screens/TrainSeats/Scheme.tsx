@@ -1,6 +1,6 @@
-import { memo } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Skeleton, SkeletonGroup } from '@mtravel/ui';
-import { SCHEMES, type CarType, type ServiceKind } from './cars';
+import { SCHEMES, SCHEME_WIDTH, type CarType, type ServiceKind } from './cars';
 import { Compartment } from './Compartment';
 import { ServiceIcon } from './icons';
 import { Seat, type SeatState } from './Seat';
@@ -23,7 +23,7 @@ export type SchemeProps = {
 
 const SERVICE_NAME: Record<ServiceKind, string> = { conductor: 'Проводник', luggage: 'Багаж', buffet: 'Буфет' };
 
-/** uz_table: 92 × 18. */
+/** uz_table: 100 × 20. */
 const Table = ({ x, y }: { x: number; y: number }) => (
   <span className={s.table} style={{ left: x, top: y }} aria-hidden="true">
     стол
@@ -31,16 +31,22 @@ const Table = ({ x, y }: { x: number; y: number }) => (
 );
 
 /**
- * The car scheme, 280 wide, everything positioned from `cars.ts` (Figma car_scheme, Size=280):
+ * The car scheme, 300 wide, everything positioned from `cars.ts` (Figma car_scheme, Size=300):
  * body 25 % accent with the couplings, the white cabin on top, then seats / compartments, tables, WC, services.
  * Re-renders only for the seats whose state or cue changed (Seat is memoised, the callbacks are stable).
  */
 export const Scheme = memo(function Scheme({ car, occupied, selected, cue, loading = false, price, locked = false, onTap }: SchemeProps) {
   const g = SCHEMES[car];
+  // the scheme fades in only when it replaces a skeleton (not on first paint, not on a seat tap)
+  const wasLoading = useRef(loading);
+  const arrived = wasLoading.current && !loading;
+  useEffect(() => {
+    wasLoading.current = loading;
+  });
   if (loading) return <SchemeSkeleton car={car} />;
   const stateOf = (n: number): SeatState => (occupied.has(n) ? 'occupied' : selected.includes(n) ? 'selected' : 'free');
   return (
-    <div className={s.scheme} style={{ height: g.height }} data-car={car}>
+    <div className={arrived ? `${s.scheme} ${s.schemeIn}` : s.scheme} style={{ width: SCHEME_WIDTH, height: g.height }} data-car={car}>
       <span className={`${s.coupling} ${s.couplingTop}`} aria-hidden="true" />
       <span className={`${s.coupling} ${s.couplingBottom}`} aria-hidden="true" />
       <span className={s.body} aria-hidden="true" />
@@ -50,8 +56,8 @@ export const Scheme = memo(function Scheme({ car, occupied, selected, cue, loadi
       ))}
       {g.tables.map((y) => (
         <span key={y} className={s.tables} style={{ top: y }}>
-          <Table x={23} y={0} />
-          <Table x={165} y={0} />
+          <Table x={24} y={0} />
+          <Table x={176} y={0} />
         </span>
       ))}
       {g.wc.map((w) => (
@@ -75,19 +81,21 @@ export const Scheme = memo(function Scheme({ car, occupied, selected, cue, loadi
 });
 
 /**
- * «Загрузка схемы» (Figma standard-loading): a white card 240 wide as tall as the scheme will be, the seat grid as DS Skeleton
- * blocks (4 per row, pairs 32 apart, 10 between rows); VIP-купе gets six wide blocks. No layout shift when the scheme arrives.
+ * «Загрузка схемы» (Figma 503:9446): a white card as wide and as tall as the scheme will be (300 × h, radius/xl, padding 40 24),
+ * the seat grid as DS Skeleton blocks 44 × 44 (4 per row, 12 inside a pair, pairs 52 apart, 8 between rows); VIP-купе gets six
+ * compartment-sized blocks 262 × 140 (no Figma frame, the same rule). No layout shift when the scheme arrives.
  */
 function SchemeSkeleton({ car }: { car: CarType }) {
   const g = SCHEMES[car];
   const coupe = car === 'vipcoupe';
-  const rows = Math.floor((g.height - 40 - 16 + 10) / 50);
+  // as many 44 + 8 rows as fit between the 40 px paddings (Стандарт 940 → 16 rows, as in Figma)
+  const rows = Math.floor((g.height - 80 + 8) / 52);
   return (
-    <SkeletonGroup className={s.skeleton} style={{ height: g.height }} label="Загружаем схему вагона" data-car={car}>
+    <SkeletonGroup className={s.skeleton} style={{ width: SCHEME_WIDTH, height: g.height }} label="Загружаем схему вагона" data-car={car}>
       {coupe ? (
         <div className={s.skeletonCoupes}>
           {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} width={208} height={130} radius={12} />
+            <Skeleton key={i} width={262} height={140} radius={12} />
           ))}
         </div>
       ) : (
@@ -96,8 +104,8 @@ function SchemeSkeleton({ car }: { car: CarType }) {
             <div key={r} className={s.skeletonRow}>
               {[0, 1].map((pair) => (
                 <div key={pair} className={s.skeletonPair}>
-                  <Skeleton width={40} height={40} radius={12} />
-                  <Skeleton width={40} height={40} radius={12} />
+                  <Skeleton width={44} height={44} radius={12} />
+                  <Skeleton width={44} height={44} radius={12} />
                 </div>
               ))}
             </div>

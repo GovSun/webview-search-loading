@@ -1,4 +1,5 @@
-/* Figma Info block «Невозвратный билет»: min-height 40 + 1 px border, padding 4 4 4 6, gap 8, radius full, Tone Error. */
+/* Figma DS Info block «Невозвратный билет» (Tone Error, Compact): 40 + 1 px border, padding 4 4 4 6, gap 8, radius full.
+   The border is divider/border/strong in Figma (black 4 %); code has no such token yet, --color-border-on-sunken is the same value. */
 .note {
   --_press-in: calc(var(--motion-duration-instant) * var(--motion-scale));
   --_press-out: calc(var(--motion-duration-base) * var(--motion-scale));
@@ -36,7 +37,7 @@
   color: var(--control-icon-error);
 }
 .trail {
-  color: var(--control-icon-accent);
+  color: var(--control-icon-tertiary); /* Figma chevron-right #85888B */
 }
 .text {
   flex: 1 1 auto;

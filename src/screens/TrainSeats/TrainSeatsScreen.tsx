@@ -65,7 +65,6 @@ const ROUTE = 'Бишкек — Балыкчы · сб, 20 июн';
 const CAR_LOAD_MS = 600;
 const CAR_KIND = { standard: 'middle', lux: 'front', vip: 'rear', vipcoupe: 'rear' } as const;
 /** The hint fades after the first scroll of this many px and never comes back. */
-const HINT_SCROLL = 24;
 
 const BOOKED = 'на 15 минут';
 
@@ -92,7 +91,6 @@ export function TrainSeatsScreen(props: TrainSeatsScreenProps) {
   const [cue, setCue] = useState<(Cue & { n: number }) | null>(null);
 
   const [stuck, setStuck] = useState(false);
-  const [hintGone, setHintGone] = useState(false);
   const [atEnd, setAtEnd] = useState(false);
 
   const screen = useRef<HTMLDivElement>(null);
@@ -256,19 +254,13 @@ export function TrainSeatsScreen(props: TrainSeatsScreenProps) {
     }, delay);
   };
 
-  // ---- scroll: the fading hint, the footer shadow, the tap guard; the legend's hairline is an IntersectionObserver
-  const gone = useRef(false);
+  // ---- scroll: the footer shadow, the tap guard; the legend's hairline is an IntersectionObserver
   const frame = useRef(0);
   const measureEnd = useCallback(() => {
     const sc = scroller.current;
     if (sc) setAtEnd(sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1);
   }, []);
   const onScroll = () => {
-    const sc = scroller.current;
-    if (!gone.current && sc && sc.scrollTop >= HINT_SCROLL) {
-      gone.current = true;
-      setHintGone(true);
-    }
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(measureEnd);
   };
@@ -325,7 +317,7 @@ export function TrainSeatsScreen(props: TrainSeatsScreenProps) {
   useEffect(() => {
     const onDown = (e: PointerEvent) => {
       if (!closing.current) return;
-      const r = document.querySelector('[data-note]')?.getBoundingClientRect();
+      const r = document.querySelector('button[data-note]')?.getBoundingClientRect();
       if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
         e.stopPropagation();
         setSheet(true);
@@ -339,7 +331,8 @@ export function TrainSeatsScreen(props: TrainSeatsScreenProps) {
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, []);
 
-  const showNote = refundable && car === 'standard' && !loading && !noSeats;
+  // the note's slot exists while a Стандарт car loads (nothing below jumps when it arrives); the note itself shows once loaded
+  const noteCar = refundable && car === 'standard' && !noSeats;
   const back = () => void (nativeBack() || history.back());
   const sumFormat = useCallback((n: number) => money(n), []);
   const locked = booking || booked;
@@ -398,15 +391,18 @@ export function TrainSeatsScreen(props: TrainSeatsScreenProps) {
           </span>
         </div>
 
-        <main className={s.page} data-note={showNote || undefined}>
-          {showNote && (
-            <div className={s.noteWrap}>
+        <main className={s.page} data-note={noteCar || undefined}>
+          {noteCar && (
+            <div className={s.noteWrap} data-pending={loading || undefined} {...(loading ? ({ inert: '' } as Record<string, unknown>) : {})}>
               <NonRefundableNote onOpen={() => setSheet(true)} />
             </div>
           )}
           <div className={s.schemeWrap}>
             <Scheme car={car} occupied={occupied} selected={sel} cue={cue} loading={loading} price={spokenPrice(info.price)} locked={locked} onTap={onTap} />
-            <div className={s.hint} data-gone={hintGone || undefined} aria-hidden="true">
+          </div>
+          {/* the hint rail runs from the legend down to the end of the scheme; the hint in it sticks 80 px under the legend */}
+          <div className={s.hintRail} aria-hidden="true">
+            <div className={s.hint} data-hint="">
               <DoubleChevronIcon direction="up" />
               <span className={s.hintText}>Двигайте схему, чтобы увидеть весь вагон</span>
               <DoubleChevronIcon direction="down" />

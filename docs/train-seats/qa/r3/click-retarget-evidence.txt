@@ -1,0 +1,10 @@
+Chromium 1148, 360x852, touch via CDP, ?mode=seats&car=standard (script: docs/train-seats/qa/r3/t35b.mjs 360). Reproduced 4 times in about 90 flick+tap trials (also once at 393 in t35.mjs).
+Flick up (momentum), tap 70 ms after finger lift on a moving page:
+
+pointerdown@770(43) touchstart@770(43) scroll@782:189 pointerup@808(43) touchend@809(43) click@810(41) STATE@821(41=selected)
+pointerdown@781(43) ...                scroll@793:188 pointerup@820(43) touchend@821(43) click@821(41) STATE@824(41=free)
+pointerdown@796(43) ...                scroll@808:189 pointerup@835(43) touchend@835(43) click@836(41) STATE@840(41=selected)
+
+pointerdown and pointerup hit seat 43 (the guard correctly ignores them: a scroll event fired inside the touch), but the browser
+dispatches the synthesized click to seat 41 (the page moved under the finger). Seat 41 never saw a pointerdown or pointerup, so
+its useTap onClick runs the "keyboard / screen reader" fallback and toggles seat 41.

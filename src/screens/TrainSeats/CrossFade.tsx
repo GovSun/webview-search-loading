@@ -1,13 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import s from './TrainSeatsScreen.module.css';
 
-const scale = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-scale')) || 1;
+/** Duration and easing of the DS fade (`--motion-duration-fast`, `--motion-ease-standard`, × `--motion-scale`), one style read. */
+const motion = () => {
+  const cs = getComputedStyle(document.documentElement);
+  const scale = parseFloat(cs.getPropertyValue('--motion-scale')) || 1;
+  const ms = parseFloat(cs.getPropertyValue('--motion-duration-fast')) || 160;
+  const easing = cs.getPropertyValue('--motion-ease-standard').trim() || 'cubic-bezier(0.25, 0.1, 0.25, 1)';
+  return { duration: ms * scale, easing };
+};
 
 /** The text that left, fading out on top of the new one (opacity only). */
 function Ghost({ text, onDone }: { text: string; onDone: () => void }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const a = ref.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 * scale(), easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)', fill: 'forwards' });
+    const a = ref.current?.animate([{ opacity: 1 }, { opacity: 0 }], { ...motion(), fill: 'forwards' });
     if (!a) return;
     a.onfinish = onDone;
     return () => a.cancel();
@@ -35,7 +42,7 @@ export function CrossFade({ text }: { text: string }) {
     prev.current = text;
     const id = ++seq.current;
     setGhost({ id, text: old });
-    cur.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 * scale(), easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)' });
+    cur.current?.animate([{ opacity: 0 }, { opacity: 1 }], motion());
   }, [text]);
   return (
     <span className={s.fade}>

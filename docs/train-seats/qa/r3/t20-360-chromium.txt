@@ -1,0 +1,44 @@
+[360/chromium] 1b six seats tapped back-to-back (no gap), selected: [1,2,3,4,7]
+[360/chromium] 2 hold 300ms: pressed/transform during hold true,matrix(0.92, 0, 0, 0.92, 0, 0); after release: selected/true; events none; selection text ""
+[360/chromium] 2 hold 900ms: pressed/transform during hold true,matrix(0.92, 0, 0, 0.92, 0, 0); after release: free/false; events none; selection text ""
+[360/chromium] 2 hold 2000ms: pressed/transform during hold true,matrix(0.92, 0, 0, 0.92, 0, 0); after release: selected/true; events none; selection text ""
+[360/chromium] 2b occupied seat shows pressed look on hold?: undefined
+[360/chromium] 2c press, slide 40px off, release -> state (should be unchanged from before): selected/true
+[360/chromium] 3 select then tap 70ms later (during pop) ->: free/false; transforms ["none","none"]
+[360/chromium] 3b 4 taps on occupied during shake: leftover transform: ["none","none",0]
+[360/chromium] 4 taps on 7 and 5 during booking -> selected: [5,6]
+[360/chromium] 4 pressed look during booking: 0
+[360/chromium] 4 after success: snackbars: ["Места забронированы на 15 минут"]
+[360/chromium] 4b after success tap seat 8 (should unlock, select) ->: [5,6,8]
+[360/chromium] 4b footer after unlock: 450 ⃀ | 450 ⃀ | 450 сом | 3 места | Продолжить
+[360/chromium] 4c double-tap Continue -> cta count: 1
+[360/chromium] 4c Continue after success: busy spinner? / cta count / snackbars: false / 2 / 1
+[360/chromium] 5 fast scroll starting on seat: pressed mutations / selected: 0 / 
+[360/chromium] 5b slow drag 40px (~350ms) starting on seat: pressed mutations / selected: 2 / 
+[360/chromium] 6 flick+tap standard: momentum 4/5, toggled 2/5: 
+[360/chromium] 6b standard taps after a scroll event: ["40ms after programmatic scroll: toggled","100ms after programmatic scroll: toggled","140ms after programmatic scroll: toggled","200ms after programmatic scroll: toggled","400ms after programmatic scroll: toggled"]
+[360/chromium] 6 flick+tap vip: momentum 3/5, toggled 0/5: 
+[360/chromium] 6b vip taps after a scroll event: ["40ms after programmatic scroll: IGNORED","100ms after programmatic scroll: toggled","140ms after programmatic scroll: toggled","200ms after programmatic scroll: toggled","400ms after programmatic scroll: toggled"]
+[360/chromium] 6 flick+tap vipcoupe: momentum 4/5, toggled 1/5: 
+[360/chromium] 6b vipcoupe taps after a scroll event: ["40ms after programmatic scroll: IGNORED","100ms after programmatic scroll: toggled","140ms after programmatic scroll: toggled","200ms after programmatic scroll: toggled","400ms after programmatic scroll: toggled"]
+[360/chromium] 6c end-of-scroll, 5 taps 60ms apart on distinct seats: selected / scrollTop: 24,23,22,21,26 (want 24,23,22,21,26) / 471.5
+[360/chromium] 7 Standard>Lux>VIP>Coupe>Standard within 400ms: header / seats / skeleton / selected: Вагон 3 | Стандарт | 150 ⃀ | за место | 46 из 52 | мест свободно / 52 / 0 / 
+[360/chromium] 7b snackbar before / after switching car: ["Место 5 уже купили — выберите другое"] / []
+[360/chromium] 8 after 12 open/close cycles: {"dlg":false,"bodyOv":"visible","htmlOv":"visible","scOv":"auto","inertOrHidden":0,"active":"BODY"}
+[360/chromium] 8 seat tap + scroll still work after spam: 7 scrollTop 120
+[360/chromium] 8b backdrop+Esc spam: {"dlg":false,"bodyOv":"visible","htmlOv":"visible","scOv":"auto","inertOrHidden":0,"active":"BODY"}
+[360/chromium] 9 25 limit taps in ~1.5 s: snackbars (text,opacity,top): [["Можно выбрать не больше 5 мест",1,76]]
+[360/chromium] 9 +1.7s still there?: [["Можно выбрать не больше 5 мест",1,76]]
+[360/chromium] 9 gone after ms from last tap batch: 912
+[360/chromium] 9b six failed bookings: snackbars: [["Не получилось заброн",1]]
+[360/chromium] 10 vipcoupe footer height by selection: ["0: h=89.390625 Выберите купе","1: h=89.390625 Купе 5 · до 6 человек","2: h=89.390625 Купе 4 · до 6 человек"]
+[360/chromium] 10 caption font: {"font":"14px / 16.1px \"Inter Mbank\", Inter, -apple-system, \"system-u","h":17,"lh":"16.1px"}
+[360/chromium] 10 header overflow: {"sw":360,"cols":false}
+[360/chromium] console: see below
+omium] 9 +1.7s still there?: []
+[360/chromium] 9 gone after ms from last tap batch: 61
+[360/chromium] 9b six failed bookings: snackbars: [["Не получилось заброн",1]]
+[360/chromium] 10 vipcoupe footer height by selection: ["0: h=89.390625 Выберите купе","1: h=89.390625 Купе 5 · до 6 человек","2: h=89.390625 Купе 4 · до 6 человек"]
+[360/chromium] 10 caption font: {"font":"14px / 16.1px \"Inter Mbank\", Inter, -apple-system, \"system-u","h":17,"lh":"16.1px"}
+[360/chromium] 10 header overflow: {"sw":360,"cols":false}
+[360/chromium] console: see below

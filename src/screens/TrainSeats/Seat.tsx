@@ -5,7 +5,10 @@ import s from './Scheme.module.css';
 
 export type SeatState = 'free' | 'occupied' | 'selected';
 
-/** uz_seat Size=40: the chair drawing is 42 × 40 at x −1 (docs/train-seats/figma-svg.md). */
+/**
+ * uz_seat chair art on the 42 × 40 grid (docs/train-seats/figma-svg.md). Size=44 draws the same paths ×1.1: 46.2 × 44 at x −1.1
+ * (Scheme.module.css places it); the legend draws it at 20 × 18.125.
+ */
 const CHAIR: Record<Back, string[]> = {
   bottom: [
     'M30 31C31.6569 31 33 32.3431 33 34C33 35.6569 31.6569 37 30 37H12C10.3431 37 9 35.6569 9 34C9 32.3431 10.3431 31 12 31H30Z',
@@ -48,7 +51,7 @@ export type SeatProps = {
 };
 
 /**
- * One seat: a 40 × 40 button. Press = scale 0.92 on pointer-down (CSS transition, interruptible); the pop of a selection and
+ * One seat: a 44 × 44 button (uz_seat Size=44). Press = scale 0.92 on pointer-down (CSS transition, interruptible); the pop of a selection and
  * the shake of a refusal are WAAPI on the chair itself, so they never fight the press transform of the button.
  */
 export const Seat = memo(function Seat({ n, x, y, back, state, cue, price, locked, onTap }: SeatProps) {
@@ -70,7 +73,7 @@ export const Seat = memo(function Seat({ n, x, y, back, state, cue, price, locke
       {...handlers}
     >
       <span ref={art} className={s.art}>
-        <Chair back={back} className={s.chair} />
+        <Chair back={back} width={46.2} height={44} className={s.chair} />
         <span className={s.num}>{n}</span>
       </span>
     </button>

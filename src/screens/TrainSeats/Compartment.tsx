@@ -3,15 +3,34 @@ import type { SeatState } from './Seat';
 import { useCue, useTap, type Cue } from './tap';
 import s from './Scheme.module.css';
 
-/** uz_compartment inner art (viewBox 0 0 162 110), shown at 1:1 in the 242 × 130 box, centred (figma-svg.md). */
-const TOP_SOFA = [
-  'M54.4463 30.5693C54.9743 31.4268 55.9191 32 57 32H61.5V52H57C53.6863 52 51 49.3137 51 46V44.8252C52.1645 44.413 53 43.3057 53 42V34C53 33.3124 52.7661 32.6808 52.377 32.1748C52.9371 31.4986 53.6431 30.9477 54.4463 30.5693Z',
-  'M107.553 30.5693C108.356 30.9476 109.062 31.4986 109.622 32.1748C109.233 32.6807 109 33.3126 109 34V42C109 43.3057 109.835 44.413 111 44.8252V46C111 49.3137 108.314 52 105 52H100.5V32H105C106.081 32 107.025 31.4265 107.553 30.5693Z',
+/**
+ * uz_compartment «Диван» (exported 72 × 28, Figma 2026-11-30): the top sofa faces down to the table; the bottom one is the
+ * same drawing turned over. Shapes are filled with the sofa colour of the state (Scheme.module.css).
+ */
+const SOFA_TOP = [
+  'M8.01908 4.9209C8.58775 5.84429 9.6052 6.46161 10.7692 6.46161H15.6154V28.0001H10.7692C7.20062 28.0001 4.30769 25.1071 4.30769 21.5385V20.2734C5.56179 19.8295 6.46154 18.637 6.46154 17.2308V8.61546C6.46154 7.87494 6.2096 7.19476 5.79057 6.64986C6.3938 5.92162 7.15409 5.32836 8.01908 4.9209Z',
+  'M64.2106 4.9209C65.0758 5.32828 65.8358 5.92162 66.4392 6.64986C66.0204 7.19467 65.7692 7.87517 65.7692 8.61546V17.2308C65.7692 18.637 66.669 19.8295 67.9231 20.2734V21.5385C67.9231 25.1071 65.0302 28.0001 61.4615 28.0001H56.6154V6.46161H61.4615C62.6254 6.46161 63.6419 5.84403 64.2106 4.9209Z',
 ];
-const BOTTOM_SOFA = [
-  'M61.5 96H57C55.9194 96 54.9744 96.5726 54.4463 97.4297C53.643 97.0512 52.9371 96.5006 52.377 95.8242C52.7658 95.3183 53 94.6873 53 94V86C53 84.6941 52.1647 83.5859 51 83.1738V82C51 78.6863 53.6863 76 57 76H61.5V96Z',
-  'M105 76C108.314 76 111 78.6863 111 82V83.1738C109.835 83.5859 109 84.6941 109 86V94C109 94.6871 109.233 95.3184 109.622 95.8242C109.062 96.5006 108.356 97.0513 107.553 97.4297C107.025 96.5729 106.08 96 105 96H100.5V76H105Z',
+const SOFA_BOTTOM = [
+  'M15.6154 21.5385H10.7692C9.60552 21.5385 8.58784 22.1552 8.01908 23.0781C7.15401 22.6706 6.39379 22.0776 5.79057 21.3492C6.20929 20.8044 6.46154 20.1248 6.46154 19.3846V10.7692C6.46154 9.36293 5.56196 8.16948 4.30769 7.72566V6.46154C4.30769 2.89293 7.20062 1.56108e-07 10.7692 0H15.6154V21.5385Z',
+  'M61.4615 0C65.0302 0 67.9231 2.89293 67.9231 6.46154V7.72566C66.6688 8.16948 65.7692 9.36293 65.7692 10.7692V19.3846C65.7692 20.1246 66.0207 20.8045 66.4392 21.3492C65.8358 22.0776 65.0759 22.6706 64.2106 23.0781C63.6418 22.1554 62.6251 21.5385 61.4615 21.5385H56.6154V0H61.4615Z',
 ];
+
+/** One sofa, 72 × 28: two curved seat ends, the seat, the backrest and two armrests. */
+function Sofa({ side, className }: { side: 'top' | 'bottom'; className: string }) {
+  const top = side === 'top';
+  return (
+    <svg className={className} width="72" height="28" viewBox="0 0 72 28" aria-hidden="true" focusable="false">
+      {(top ? SOFA_TOP : SOFA_BOTTOM).map((d) => (
+        <path key={d} d={d} />
+      ))}
+      <rect x="15.0769" y={top ? 6.46191 : 0} width="42.0769" height="21.5385" />
+      <rect x="8.61539" y={top ? 1.07715 : 22.6152} width="55" height="4.30769" rx="2.15385" />
+      <rect x="1.07692" y={top ? 6.46191 : 8.61523} width="4.30769" height="12.9231" rx="2.15385" />
+      <rect x="66.8462" y={top ? 6.46191 : 8.61523} width="4.30769" height="12.9231" rx="2.15385" />
+    </svg>
+  );
+}
 
 export type CompartmentProps = {
   n: number;
@@ -24,7 +43,10 @@ export type CompartmentProps = {
   onTap: (n: number) => void;
 };
 
-/** One VIP-купе: 242 × 130, a single button. The same states, press and cues as a seat. */
+/**
+ * One VIP-купе: 262 × 140 (uz_compartment in car_scheme Size=300), a single button. Inside, centred: «Купе N» at the top,
+ * a sofa, the table «стол», the other sofa. The same states, press and cues as a seat.
+ */
 export const Compartment = memo(function Compartment({ n, x, y, state, cue, price, locked, onTap }: CompartmentProps) {
   const art = useCue(cue, 0.35);
   const { pressed, handlers } = useTap(() => onTap(n), state !== 'occupied' && !locked);
@@ -43,23 +65,9 @@ export const Compartment = memo(function Compartment({ n, x, y, state, cue, pric
     >
       <span ref={art} className={s.coupeArt}>
         <span className={s.coupeTitle}>Купе {n}</span>
-        <svg className={s.coupeSvg} width="162" height="110" viewBox="0 0 162 110" aria-hidden="true" focusable="false">
-          <g className={s.sofa}>
-            {[...TOP_SOFA, ...BOTTOM_SOFA].map((d) => (
-              <path key={d} d={d} />
-            ))}
-            <rect x="61" y="32" width="40" height="20" />
-            <rect x="61" y="76" width="40" height="20" />
-            <rect x="55" y="27" width="52" height="4" rx="2" />
-            <rect x="48" y="32" width="4" height="12" rx="2" />
-            <rect x="110" y="32" width="4" height="12" rx="2" />
-            <rect x="55" y="97" width="52" height="4" rx="2" />
-            <rect x="48" y="84" width="4" height="12" rx="2" />
-            <rect x="110" y="84" width="4" height="12" rx="2" />
-          </g>
-          <rect className={s.coupeTable} x="47" y="56" width="68" height="16" rx="4" />
-        </svg>
-        <span className={s.coupeTableText}>стол</span>
+        <Sofa side="top" className={`${s.sofa} ${s.sofaTop}`} />
+        <span className={s.coupeTable}>стол</span>
+        <Sofa side="bottom" className={`${s.sofa} ${s.sofaBottom}`} />
       </span>
     </button>
   );

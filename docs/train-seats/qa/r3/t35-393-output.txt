@@ -1,0 +1,5 @@
+toggled trial 21 
+  scroll@0:0 pointerdown@456 touchstart@456 pointercancel@497 scroll@510:13 scroll@543:27 scroll@576:41 scroll@626:55 scroll@659:69 scroll@692:83 scroll@726:97 scroll@759:111 scroll@792:125 scroll@842:139 scroll@893:153 touchend@943 pointerdown@1027(44) touchstart@1028(44) pointerup@1111(44) STATE@1149(44=selected) touchend@1149(44) click@1158
+toggled trial 23 
+  scroll@0:0 pointerdown@353 touchstart@353 pointercancel@396 scroll@412:13 scroll@446:27 scroll@479:41 scroll@512:55 scroll@545:69 scroll@579:83 scroll@612:97 scroll@645:111 scroll@679:125 scroll@712:139 scroll@745:153 touchend@765 pointerdown@867(44) touchstart@867(44) pointerup@930(44) STATE@934(44=free) touchend@934(44) click@936
+done 2

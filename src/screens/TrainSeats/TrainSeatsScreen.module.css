@@ -183,6 +183,7 @@
 
 /* ---------- page: note, scheme, hint ---------- */
 .page {
+  position: relative; /* the hint rail */
   background: var(--color-bg-sunken-subtle); /* opaque: the .screen gradient (for the rubber-band) must not show through the scheme */
   padding: var(--spacing-lg) 0 calc(var(--footer-h, 110px) + 24px);
 }
@@ -192,28 +193,45 @@
 .noteWrap {
   padding: 0 var(--spacing-lg);
   margin-bottom: 24px;
+  transition: opacity calc(var(--motion-duration-fast) * var(--motion-scale)) var(--motion-ease-standard);
+}
+.noteWrap[data-pending] {
+  visibility: hidden;
+  opacity: 0;
 }
 .schemeWrap {
   position: relative;
 }
 
-/* the hint rail: the 56 px column to the right of the 280 px scheme, text reads top → bottom */
-.hint {
+/*
+ * The hint «Двигайте схему…» (Figma «Подсказка» 1140:70360): a 46 px column at the right edge (393: x 347–393), from the
+ * legend down to the end of the scheme. The hint starts 80 below the legend and is sticky: it scrolls up with the page
+ * while the wagon block leaves, then stays 80 under the stuck legend until the scheme ends. Text reads top → bottom.
+ */
+.hintRail {
   position: absolute;
-  top: 57px; /* no token: Figma hint position */
+  top: 0;
   right: 0;
-  left: calc(50% + 140px);
+  bottom: calc(var(--footer-h, 110px) + 24px); /* the page's bottom padding: the rail ends with the scheme */
+  /* Figma 46; narrower screens get the gap between the 300 px scheme and the edge (30 at 360), never over the scheme */
+  width: min(46px, calc(50% - 150px));
+  pointer-events: none;
+}
+.hint {
+  position: sticky;
+  top: calc(var(--bar-h) + 44px + 80px); /* appbar + legend (44) + Figma 80 */
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--spacing-sm);
+  gap: 6px; /* no token: Figma «Подсказка» item spacing 6 */
+  margin-top: 80px; /* no token: Figma 80 from the legend */
   color: var(--color-text-tertiary);
-  opacity: 1;
-  transition: opacity calc(200ms * var(--motion-scale)) var(--motion-ease-standard);
-  pointer-events: none;
 }
-.hint[data-gone] {
-  opacity: 0;
+/* below 360 there is no room next to the scheme */
+@media (max-width: 359px) {
+  .hintRail {
+    display: none;
+  }
 }
 .hintText {
   font: var(--font-im-12-r);

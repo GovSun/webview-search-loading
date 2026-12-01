@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { InfoCircleIcon } from '@mtravel/ui';
+import { ChevronIcon } from '@mtravel/ui';
 import { TicketTrainIcon } from './icons';
 import s from './NonRefundableNote.module.css';
 
 /**
- * «Невозвратный билет» (Figma Info block, Tone Error, Compact). The DS InfoBlock has no code in mtravel-ui (it was removed
+ * «Невозвратный билет» (Figma: DS Info block 955:62750, Tone=Error, Size=Compact, trailing chevron-right 16). The DS InfoBlock has
+ * no code in mtravel-ui (it was removed
  * on 2026-11-19 at the user's request), so the bar is built here on the DS `--info-block-*` tokens. Not a DS component:
  * do not add it back to mtravel-ui. The whole bar is one button that opens the explanation sheet.
  */
@@ -30,7 +31,7 @@ export function NonRefundableNote({ onOpen }: { onOpen: () => void }) {
       </span>
       <span className={s.text}>Невозвратный билет</span>
       <span className={s.trail} aria-hidden="true">
-        <InfoCircleIcon size={16} />
+        <ChevronIcon size={16} strokeWidth={1.5} />
       </span>
     </button>
   );

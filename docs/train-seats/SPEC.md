@@ -48,22 +48,27 @@ Screen background `--color-bg-sunken-subtle`. Top block is white:
 5. **NonRefundableNote** (Стандарт only) — 16 below the header, side margins 16, min-height 40 (42 with border),
    bg `--info-block-bg-error`, 1 px border `rgba(27,27,27,.04)`-equivalent token if one exists, radius full,
    padding 4 4 4 6, gap 8: leading 32 box (padding 6) with the `ticket-train` icon 20 (DS icon if present, else the
-   closest DS ticket icon), text IM-14 S «Невозвратный билет», trailing 32 box with `circle-information` 16 (accent
-   blue). Tap anywhere on it → the «Невозвратные билеты» Bottom Sheet.
-6. **Scheme** — 280 wide, centred (x 56.5). 24 below the note (or below the header when there is no note), 24
+   closest DS ticket icon), text IM-14 S «Невозвратный билет», trailing 32 box with `chevron-right` 16 (stroke 1.5,
+   `control/icon/tertiary`; Figma 2026-11-30 switched the bar to the DS Info block 955:62750 Tone=Error Size=Compact,
+   before it was a blue `circle-information`). Tap anywhere on it → the «Невозвратные билеты» Bottom Sheet.
+6. **Scheme** — 300 wide (Figma 2026-11-30, car_scheme Size=300; was 280), centred (x 46.5). 24 below the note (or below the header when there is no note), 24
    above the footer. Body = `control/bg/accent` at 25 % with the couplings (16 × 8 tabs centred top and bottom —
    see the renders), cabin `bg/surface` radius 15 inset 7/21. Everything inside is positioned from `cars.ts`.
-7. **Hint** — to the right of the scheme, in the 56 px column: text rotated 90° (reads top→bottom) IM-12 R
-   `text/tertiary` «Двигайте схему, чтобы увидеть весь вагон», with a 14 px double-chevron before and after
-   (DS `chevron-up-double`/arrow icon). Fades out (opacity, 200 ms) after the first scroll of 24 px; never returns.
+7. **Hint** (Figma «Подсказка» 1140:70360, aligned in every frame 2026-11-30) — a 46 px column at the right edge
+   (393: x 347–393; narrower screens: the gap between the scheme and the edge, hidden below 360), running from the legend
+   down to the end of the scheme. Text rotated 90° (reads top→bottom) IM-12 R `text/tertiary` «Двигайте схему, чтобы
+   увидеть весь вагон», a 14 px double-chevron before and after, 6 apart. It starts 80 below the legend and is **sticky**:
+   it scrolls up with the page while the wagon block leaves, then stays 80 under the stuck legend until the scheme ends.
+   It no longer fades out.
 8. **Footer** — DS FloatingContainer (bar fixed at the bottom, white, padding 12 16 16, home indicator space via
    the DS safe-area handling): left the price IM-24 B + caption IM-16 R `control/text/tertiary`; right DS Button
    Primary, the size closest to Figma's 48 (check the DS sizes), min-width 148, «Продолжить».
 
 ## Seats
 
-`uz_seat` Size 40 (box 40 × 40, chair art 42 × 40 at x −1, from `figma-svg.md`). Number IM-14 SemiBold centred;
-for back=top the number sits 8 px lower (away from the backrest).
+`uz_seat` Size 44 (box 44 × 44; the chair art is the 42 × 40 drawing from `figma-svg.md` ×1.1 = 46.2 × 44 at x −1.1).
+Seats in a pair 12 apart, rows 52 apart. Number IM-14 SemiBold centred, its 16 px line at y 11; for back=top at y 19
+(8 px lower, away from the backrest).
 
 | State | chair | number |
 | --- | --- | --- |
@@ -71,12 +76,14 @@ for back=top the number sits 8 px lower (away from the backrest).
 | occupied | `--control-bg-disabled` | `--control-text-disabled` |
 | selected | `--control-bg-accent` | `--control-text-inverse` |
 
-Compartment (VIP-купе): 242 × 130 at x 19, the art from `figma-svg.md` centred; title «Купе N» at the top centre.
-States as for seats (free has a 1 px `bg/sunken-strong` stroke on white). Купе 1 is the lowest, Купе 6 the top.
+Compartment (VIP-купе): 262 × 140 at x 19, 148 apart, radius/md; inside, centred on x 131: title «Купе N» IM-12 M at y 9,
+sofa 72 × 28 at y 34.3, table 72 × 18 (radius/xs, «стол» IM-12 R) at y 73.7, sofa (turned over) at y 103 — art in
+`figma-svg.md`. States as for seats (free: white with a 1 px `divider/border/default` stroke; selected: sofas
+`control/bg/on-surface`). Купе 1 is the lowest, Купе 6 the top. Table (uz_table) 100 × 20, WC 117 × 56, service 44 × 44.
 
 Seats and compartments are `<button>`s: `aria-label="Место 5, свободно"`, `aria-pressed`, occupied ones
 `aria-disabled` (still focusable is fine, tap does nothing but the «nope» feedback). Hit area ≥ 44 is not possible
-inside a 40 grid with 8–12 gaps; keep the 40 box but make sure nothing else steals the tap.
+inside the grid; the 44 box (Size=44) now meets it — make sure nothing else steals the tap.
 
 ## Data per car (prototype data, `data.ts`)
 
@@ -113,8 +120,9 @@ thin groups with a regular space and the som sign `⃀` (U+20C0): «1 000 ⃀»,
 - No free seats (debug scenario, or when every seat is occupied): the footer shows the text «В этом вагоне мест нет»
   (IM-12/14 `text/tertiary`, above the button) and a DS Secondary button 52 full width «Выбрать другой вагон» (in the
   prototype it switches to Люкс). Free count «0 из 52».
-- Loading the scheme (debug scenario, and ~600 ms every time the car changes): the cabin shows DS Skeleton blocks
-  in the seat grid (see `figma/standard-loading.png`), legend and header stay, footer price «0 ⃀», button disabled.
+- Loading the scheme (debug scenario, and ~600 ms every time the car changes): a white card 300 × h (radius/xl,
+  padding 40 24) with DS Skeleton blocks 44 × 44 in the seat grid, 8 between rows (see `figma/standard-loading.png`;
+  VIP-купе: six 262 × 140 blocks), legend and header stay, footer price «0 ⃀», button disabled.
 - «Невозвратные билеты» Bottom Sheet (DS BottomSheet, header top-left, title IM-20 B): cells with icon 32 —
   ✕ (`icon/error`) «Билеты в «Стандарт» нельзя вернуть или обменять»; ✕ «Если не сможете поехать, деньги не
   вернутся»; ✓ (`icon/success`) «Зато дешевле — 150 ⃀ за место»; ✓ «Вернуть можно билеты в Люкс, VIP и VIP-купе — за

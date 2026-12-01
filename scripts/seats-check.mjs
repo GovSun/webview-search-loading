@@ -69,7 +69,8 @@ ok('occupied: aria-disabled', (await seat(p, 9).getAttribute('aria-disabled')) =
 eq('a11y: label has the price, the state is aria-pressed', await seat(p, 5).getAttribute('aria-label'), 'Место 5, 150 сом');
 eq('a11y: occupied label', await seat(p, 9).getAttribute('aria-label'), 'Место 9, занято');
 eq('a11y: aria-pressed', await seat(p, 5).getAttribute('aria-pressed'), 'true');
-// keyboard
+// keyboard (after the click window of the last pointer tap: a click within 500 ms of a pointer-up on any seat is its echo)
+await p.waitForTimeout(700);
 await seat(p, 12).focus(); await p.keyboard.press('Enter'); await settle(p);
 eq('keyboard: Enter selects', await state(p, 12), 'selected');
 await p.keyboard.press('Space'); await settle(p);
@@ -124,7 +125,7 @@ await tap(p, coupe(p, 5)); await tap(p, coupe(p, 4)); await settle(p);
 await p.close();
 
 // ---- booking: success / taken / fail
-p = await open('booking=success&ms=300');
+p = await open('booking=success&ms=900');
 await tap(p, seat(p, 5)); await tap(p, seat(p, 6)); await settle(p);
 await p.evaluate(() => { window.__msgs = []; window.webkit = { messageHandlers: { mbank: { postMessage: (m) => window.__msgs.push(m) } } }; });
 await p.getByRole('button', { name: 'Продолжить' }).click();
@@ -132,7 +133,7 @@ await p.waitForTimeout(100);
 eq('booking: button loading', await p.evaluate(() => document.querySelector('button[aria-busy="true"]') !== null), true);
 await seat(p, 7).click({ force: true }); await p.waitForTimeout(50);
 eq('booking: seats locked', await state(p, 7), 'free');
-await p.waitForTimeout(900);
+await p.waitForTimeout(1500);
 ok('booking success: snackbar', (await snack(p)).some((t) => t.includes('Места забронированы на 15 минут')), JSON.stringify(await snack(p)));
 const msgs = await p.evaluate(() => window.__msgs);
 ok('booking success: bridge cta checkout', msgs.some((m) => m.type === 'cta' && m.action === 'checkout'), JSON.stringify(msgs));
@@ -195,21 +196,37 @@ await p.close();
 // ---- scroll: sticky legend hairline, hint, footer clearance
 p = await open('');
 const hair = () => p.evaluate(() => { const l = [...document.querySelectorAll('div')].find((d) => d.textContent === 'СвободноЗанятоВыбрано' || (d.getAttribute('aria-label') === 'Обозначения')); return +getComputedStyle(l, '::after').opacity; });
-const hint = () => p.evaluate(() => { const h = [...document.querySelectorAll('div')].find((d) => d.textContent === 'Двигайте схему, чтобы увидеть весь вагон'); return +getComputedStyle(h).opacity; });
+// the hint (Figma «Подсказка» 1140:70360) is sticky: 80 under the legend's bottom edge, visible all the way, it never fades
+const hint = () => p.evaluate(() => {
+  const h = document.querySelector('[data-hint]').getBoundingClientRect();
+  const l = document.querySelector('[aria-label="Обозначения"]').getBoundingClientRect();
+  const s = document.querySelector('[data-car]').getBoundingClientRect();
+  return { opacity: +getComputedStyle(document.querySelector('[data-hint]')).opacity, gap: Math.round(h.top - l.bottom), top: Math.round(h.top), bottom: h.bottom, schemeBottom: s.bottom };
+});
 eq('scroll: hairline hidden at top', await hair(), 0);
-eq('scroll: hint visible at top', await hint(), 1);
-await p.evaluate(() => document.querySelector('[data-scroller]').scrollTo(0, 12));
-await p.waitForTimeout(350);
-eq('scroll: hint stays before 24 px', await hint(), 1);
+let hn = await hint();
+eq('scroll: hint visible at top', hn.opacity, 1);
+eq('scroll: hint 80 under the legend at top', hn.gap, 80);
 await p.evaluate(() => document.querySelector('[data-scroller]').scrollTo(0, 500));
 await p.waitForTimeout(450);
 eq('scroll: hairline shown when stuck', await hair(), 1);
-eq('scroll: hint faded', await hint(), 0);
+hn = await hint();
+eq('scroll: hint still visible when scrolled (sticky, no fade)', hn.opacity, 1);
+eq('scroll: hint stays 80 under the stuck legend', hn.gap, 80);
+const pinnedTop = hn.top;
+await p.evaluate(() => document.querySelector('[data-scroller]').scrollTo(0, 700));
+await p.waitForTimeout(300);
+eq('scroll: hint does not move while the scheme scrolls under it', (await hint()).top, pinnedTop);
 const legendTop = await p.evaluate(() => document.querySelector('[aria-label="Обозначения"]').getBoundingClientRect().top);
 eq('scroll: legend sticks under the appbar', Math.round(legendTop), 64);
+await p.evaluate(() => document.querySelector('[data-scroller]').scrollTo(0, 99999));
+await p.waitForTimeout(400);
+hn = await hint();
+ok('scroll: at the end the hint stays within the scheme (the rail ends with it)', hn.bottom <= hn.schemeBottom + 0.5, JSON.stringify(hn));
 await p.evaluate(() => document.querySelector('[data-scroller]').scrollTo(0, 0));
 await p.waitForTimeout(350);
-eq('scroll: hint never returns', await hint(), 0);
+hn = await hint();
+eq('scroll: back at the top the hint is 80 under the legend again', hn.gap, 80);
 eq('scroll: hairline gone at top', await hair(), 0);
 await p.evaluate(() => document.querySelector('[data-scroller]').scrollTo(0, 99999));
 await p.waitForTimeout(400);
@@ -473,11 +490,11 @@ await p.close();
 p = await ctx.newPage();
 p.on('pageerror', (e) => errors.push(String(e)));
 await stub(p);
-await p.goto(`${base}?mode=seats&debug=0&booking=success&ms=200`);
+await p.goto(`${base}?mode=seats&debug=0&booking=success&ms=500`);
 await p.waitForTimeout(500);
 await tap(p, seat(p, 5)); await tap(p, seat(p, 6)); await settle(p);
 await p.getByRole('button', { name: 'Продолжить' }).click();
-await p.waitForTimeout(700);
+await p.waitForTimeout(1100);
 eq('success: one checkout message', (await bridge(p)).filter((m) => m.type === 'cta').length, 1);
 eq('success: seats stay selected', await selectedCount(p), 2);
 ok('success: button stays enabled', !(await buttonDisabled(p)));
@@ -489,7 +506,7 @@ eq('success: still one success toast', await activeToasts(p, 'Места заб�
 await tap(p, seat(p, 7)); await settle(p);
 eq('success: a seat tap unlocks and selects', await state(p, 7), 'selected');
 await p.getByRole('button', { name: 'Продолжить' }).click();
-await p.waitForTimeout(100);
+await p.waitForTimeout(60); // the booking takes 500 ms; look while it is in flight
 eq('success: after unlock «Продолжить» books again', await p.evaluate(() => document.querySelector('button[aria-busy="true"]') !== null), true);
 await p.close();
 
@@ -695,6 +712,172 @@ await p.waitForTimeout(300);
 eq('snack spam: exactly one toast element was created', await p.evaluate(() => window.__li.size), 1);
 eq('snack spam: one toast visible', await activeToasts(p, 'Можно выбрать не больше 5 мест'), 1);
 await p.close();
+
+// =====================================================================================================
+// Animation plans 001 / 002 (plans/*.md)
+// =====================================================================================================
+// 001: the cues run on a linear timeline with their own easing per keyframe
+p = await open('car=standard');
+{
+  const cueInfo = (n) => p.evaluate((n) => {
+    const a = document.querySelector(`[data-seat="${n}"] > span`).getAnimations()[0];
+    if (!a) return null;
+    const kf = a.effect.getKeyframes();
+    return { easing: a.effect.getTiming().easing, duration: a.effect.getTiming().duration, kfEasings: kf.map((k) => k.easing), offsets: kf.map((k) => k.offset) };
+  }, n);
+  await seat(p, 5).click({ force: true });
+  const pop = await cueInfo(5);
+  ok('pop: animation is running', !!pop);
+  eq('pop: timeline easing is linear', pop?.easing, 'linear');
+  eq('pop: 200 ms', pop?.duration, 200);
+  ok('pop: each segment has its own easing (not linear)', pop && pop.kfEasings.slice(0, -1).every((e) => e.startsWith('cubic-bezier')), JSON.stringify(pop));
+  ok('pop: grow and settle use different curves', pop && pop.kfEasings[0] !== pop.kfEasings[1], JSON.stringify(pop));
+  await settle(p);
+  await seat(p, 9).click({ force: true });
+  const nope = await cueInfo(9);
+  ok('nope: animation is running', !!nope);
+  eq('nope: timeline easing is linear', nope?.easing, 'linear');
+  eq('nope: 240 ms', nope?.duration, 240);
+  ok('nope: every segment has the in-out easing', nope && nope.kfEasings.slice(0, -1).every((e) => e === nope.kfEasings[0] && e.startsWith('cubic-bezier')), JSON.stringify(nope));
+  eq('nope: four swings, evenly spaced (first and last offsets are implicit)', JSON.stringify(nope?.offsets), JSON.stringify([null, 0.2, 0.4, 0.6, 0.8, null]));
+}
+await p.close();
+
+// 002: the scheme fades in only after a skeleton, and nothing shifts vertically when loading ends on Стандарт with the note on
+p = await open('car=standard');
+await p.goto(`${base}?mode=seats&car=standard`);
+await p.waitForTimeout(600);
+{
+  const schemeRoot = () => p.evaluate(() => { const e = document.querySelector('[data-car]'); return e ? { top: Math.round(e.getBoundingClientRect().top * 10) / 10, cls: e.className, loading: e.getAttribute('role') === 'status' } : null; });
+  const noteTop = () => p.evaluate(() => Math.round(document.querySelector('button[data-note]').getBoundingClientRect().top * 10) / 10);
+  const first = await schemeRoot();
+  ok('first paint: no fade class on the scheme', first && !/schemeIn/.test(first.cls), JSON.stringify(first));
+  const note0 = await noteTop();
+  await p.getByRole('button', { name: 'Debug' }).click();
+  await p.getByRole('radio', { name: /Загрузка схемы/ }).click();
+  await p.waitForTimeout(150);
+  const sk = await schemeRoot();
+  ok('loading: the skeleton is shown', sk && sk.loading, JSON.stringify(sk));
+  eq('loading: the note keeps its slot (same top)', await noteTop(), note0);
+  ok('loading: the note is hidden and inert', await p.evaluate(() => { const w = document.querySelector('button[data-note]').parentElement; return getComputedStyle(w).visibility === 'hidden' && w.hasAttribute('inert'); }));
+  await p.getByRole('radio', { name: /Обычный/ }).click();
+  await p.waitForSelector('[data-seat="5"]');
+  const after = await schemeRoot();
+  ok('arrival: the scheme has the fade class', after && /schemeIn/.test(after.cls), JSON.stringify(after));
+  eq('arrival: the scheme did not move (skeleton top = scheme top)', after.top, sk.top);
+  await p.waitForTimeout(400);
+  eq('arrival: the note is back in the same place', await noteTop(), note0);
+  ok('arrival: the note is visible again', await p.evaluate(() => getComputedStyle(document.querySelector('button[data-note]').parentElement).visibility === 'visible'));
+  await p.keyboard.press('Escape');
+  await tap(p, seat(p, 5)); await settle(p);
+  ok('a seat tap does not re-fade the scheme', !/schemeIn/.test((await schemeRoot()).cls));
+}
+await p.close();
+
+// =====================================================================================================
+// Fix round: retargeted click, momentum window, hint rail, footer button
+// =====================================================================================================
+// 1. the click of a fling-stop may be delivered to ANOTHER seat: no seat may take it for a keyboard click
+p = await open('car=standard');
+{
+  const userScroll = async () => {
+    const scrolled = p.evaluate(() => new Promise((r) => document.querySelector('[data-scroller]').addEventListener('scroll', r, { once: true })));
+    await p.mouse.wheel(0, 3);
+    await scrolled;
+  };
+  await userScroll();
+  // pointerdown + pointerup on seat 5 (a fling-stop: ignored), the browser's click lands on seat 6, 30 ms later
+  await p.evaluate(() => {
+    const a = document.querySelector('[data-seat="5"]'); const r = a.getBoundingClientRect();
+    const init = { bubbles: true, pointerId: 21, pointerType: 'touch', clientX: r.x + 20, clientY: r.y + 20, button: 0, isPrimary: true };
+    a.dispatchEvent(new PointerEvent('pointerdown', init));
+    a.dispatchEvent(new PointerEvent('pointerup', init));
+    setTimeout(() => document.querySelector('[data-seat="6"]').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })), 30);
+  });
+  await p.waitForTimeout(300);
+  eq('retargeted click: the seat the pointer hit did not toggle', await state(p, 5), 'free');
+  eq('retargeted click: the seat the click landed on did not toggle', await state(p, 6), 'free');
+  await p.waitForTimeout(700);
+  // a lone click (no pointer events at all: keyboard, VoiceOver) still toggles
+  await p.evaluate(() => document.querySelector('[data-seat="7"]').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 })));
+  await settle(p);
+  eq('lone click (no pointer events) still toggles', await state(p, 7), 'selected');
+  await p.evaluate(() => document.querySelector('[data-seat="8"]').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })));
+  await settle(p);
+  eq('lone click with detail 1 (VoiceOver) still toggles', await state(p, 8), 'selected');
+}
+await p.close();
+
+// 2. the momentum window closes after 250 ms of scroll quiet: a scroll from code 400 ms after a flick does not block a tap
+p = await open('car=standard');
+{
+  const touch = (type) => p.evaluate((type) => document.querySelector('[data-scroller]').dispatchEvent(new TouchEvent(type, { bubbles: true })), type);
+  const progScroll = () => p.evaluate(() => new Promise((r) => { const sc = document.querySelector('[data-scroller]'); sc.addEventListener('scroll', r, { once: true }); sc.scrollBy(0, 2); }));
+  // a flick: a scroll while the finger is down, then the finger lifts
+  await touch('touchstart');
+  await progScroll();
+  await touch('touchend');
+  // control: a scroll right after the lift is still momentum, the tap that follows only stops it
+  await progScroll();
+  let b3 = await seat(p, 3).boundingBox();
+  await p.mouse.click(b3.x + 20, b3.y + 20);
+  await settle(p);
+  eq('momentum: a scroll right after a flick still guards the tap', await state(p, 3), 'free');
+  await p.waitForTimeout(800);
+  // after 250+ ms of quiet the window is closed: a layout-driven scroll 400 ms later is not the user's
+  await touch('touchstart');
+  await progScroll();
+  await touch('touchend');
+  await p.waitForTimeout(450);
+  await progScroll();
+  b3 = await seat(p, 3).boundingBox();
+  await p.mouse.click(b3.x + 20, b3.y + 20);
+  await settle(p);
+  eq('momentum: a scroll 450 ms after a flick (window closed) does not block the tap', await state(p, 3), 'selected');
+}
+await p.close();
+
+// 3. the hint rail: beside the scheme at 360 / 375, at the Figma place at 393, hidden below 360
+for (const w of [320, 360, 375, 393]) {
+  const hctx = await b.newContext({ viewport: { width: w, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const hp = await hctx.newPage();
+  hp.on('pageerror', (e) => errors.push(String(e)));
+  await hp.goto(`${base}?mode=seats&debug=0&car=standard&note=0`);
+  await hp.waitForTimeout(600);
+  const m = await hp.evaluate(() => {
+    const h = [...document.querySelectorAll('div')].find((d) => d.textContent === 'Двигайте схему, чтобы увидеть весь вагон');
+    const text = h.querySelector('span').getBoundingClientRect();
+    const sc = document.querySelector('[data-car]').getBoundingClientRect();
+    const hr = h.getBoundingClientRect();
+    return { display: getComputedStyle(h).display, text: { l: text.left, r: text.right }, scheme: { l: sc.left, r: sc.right }, centre: hr.left + hr.width / 2 };
+  });
+  if (w < 360) eq(`hint rail hidden at ${w}`, m.display, 'none');
+  else if (w < 393) ok(`hint text does not touch the scheme at ${w}: gap ${(m.text.l - m.scheme.r).toFixed(1)}`, m.text.l - m.scheme.r >= 6 && m.text.r <= w, JSON.stringify(m));
+  // Figma «Подсказка» 1140:70360: x 347–393 at 393 → centre 370
+  else ok(`hint rail centre at 393 is x 370 ± 2 (${m.centre.toFixed(1)})`, Math.abs(m.centre - 370) <= 2, JSON.stringify(m));
+  await hctx.close();
+}
+
+// 4. the DS keeps the button's width next to a caption: 148, 16 from the right edge, in both captions, at every width
+for (const w of [360, 375, 393, 430]) {
+  const fctx = await b.newContext({ viewport: { width: w, height: 852 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const fp = await fctx.newPage();
+  fp.on('pageerror', (e) => errors.push(String(e)));
+  await fp.goto(`${base}?mode=seats&debug=0&car=standard`);
+  await fp.waitForTimeout(600);
+  const geom = () => fp.evaluate(() => { const bt = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Продолжить').getBoundingClientRect(); return { w: Math.round(bt.width * 10) / 10, right: Math.round(bt.right * 10) / 10 }; });
+  const g0 = await geom();
+  const h0 = Math.round(await footerH(fp));
+  await fp.locator('[data-seat="5"]').click({ force: true });
+  await fp.waitForTimeout(500);
+  const g1 = await geom();
+  const h1 = Math.round(await footerH(fp));
+  ok(`footer button is 148 wide (±0.5), empty caption (${w}px): ${g0.w}`, Math.abs(g0.w - 148) <= 0.5);
+  ok(`footer button is 148 wide (±0.5), «1 место» (${w}px): ${g1.w}`, Math.abs(g1.w - 148) <= 0.5);
+  eq(`footer button is 16 from the right edge (${w}px)`, [g0.right, g1.right].join(','), [w - 16, w - 16].join(','));
+  eq(`footer height unchanged by the first selection (${w}px)`, h1, h0);
+  await fctx.close();
+}
 
 eq('no console errors', errors.length, 0);
 if (errors.length) console.log(errors.join('\n'));

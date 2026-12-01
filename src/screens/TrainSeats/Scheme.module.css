@@ -1,12 +1,19 @@
 /*
- * The car scheme (Figma car_scheme Size=280) and its parts. Everything is positioned in scheme px from cars.ts.
- * Colours and type are DS tokens; the geometry (46 × 14 couplings, radius 22 / 15, 40 × 40 seats) is the Figma drawing.
+ * The car scheme (Figma car_scheme Size=300) and its parts. Everything is positioned in scheme px from cars.ts.
+ * Colours and type are DS tokens; the geometry (46 × 14 couplings, radius 22 / 15, 44 × 44 seats) is the Figma drawing.
  */
 .scheme {
   --_body: color-mix(in srgb, var(--control-bg-accent) 25%, transparent); /* Figma: control/bg/accent at 25 % */
   position: relative;
-  width: 280px;
+  width: 300px; /* SCHEME_WIDTH, also set inline */
   margin: 0 auto;
+}
+
+.schemeIn {
+  transition: opacity calc(var(--motion-duration-fast) * var(--motion-scale)) var(--motion-ease-out);
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .body,
@@ -21,7 +28,7 @@
   background: var(--_body);
 }
 .coupling {
-  left: 117px;
+  left: 127px; /* centred: (300 − 46) / 2 */
   width: 46px;
   height: 14px;
   background: var(--_body);
@@ -38,7 +45,7 @@
   top: 21px;
   bottom: 21px;
   left: 7px;
-  width: 266px;
+  width: 286px;
   border-radius: 15px; /* no token: Figma cabin */
   background: var(--color-bg-surface);
 }
@@ -46,7 +53,7 @@
 .divider {
   position: absolute;
   left: 7px;
-  width: 266px;
+  width: 286px;
   height: 1px;
   background: var(--divider-border-default);
   pointer-events: none;
@@ -56,27 +63,29 @@
   position: absolute;
   left: 0;
   width: 100%;
-  height: 18px;
+  height: 20px;
   pointer-events: none;
 }
+/* uz_table in the scheme: 100 × 20, «стол» IM-12 R centred */
 .table {
   position: absolute;
-  width: 92px;
-  height: 18px;
+  width: 100px;
+  height: 20px;
   border-radius: var(--radius-xs);
   background: var(--color-bg-sunken-subtle);
   color: var(--color-text-tertiary);
   font: var(--font-im-12-r);
   letter-spacing: var(--tracking-im-12-r);
-  line-height: 18px;
+  line-height: 20px;
   text-align: center;
 }
 
+/* uz_wc in the scheme: 117 × 56, «WC» IM-16 R centred, no border on the wall side */
 .wc {
   position: absolute;
   display: grid;
-  width: 108px;
-  height: 52px;
+  width: 117px;
+  height: 56px;
   place-items: center;
   border: 1px solid var(--divider-border-default);
   color: var(--control-text-disabled);
@@ -91,17 +100,18 @@
   border-left: 0;
 }
 
+/* uz_service in the scheme: 44 × 44, the 20 px icon centred */
 .service {
   position: absolute;
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   place-items: center;
   color: var(--control-text-disabled);
   pointer-events: none;
 }
 
-/* ---------- seat (uz_seat Size=40) ---------- */
+/* ---------- seat (uz_seat Size=44) ---------- */
 .seat,
 .coupe {
   --_press-in: calc(var(--motion-duration-instant) * var(--motion-scale) * 0.7); /* 70 ms: a quick tap still shows the press */
@@ -125,8 +135,8 @@
   transition: transform var(--_press-out) var(--motion-ease-out);
 }
 .seat {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
 }
 .seat[data-pressed] {
   transform: scale(0.92);
@@ -149,16 +159,20 @@
   inset: 0;
   display: block;
 }
+/* the chair art 46.2 × 44 (the 42 × 40 drawing ×1.1) at x −1.1; Figma puts it 0.3 lower, or 0.5 higher with the back on top */
 .chair {
   position: absolute;
-  top: 0;
-  left: -1px;
+  top: 0.3px;
+  left: -1.1px;
   color: var(--_chair);
   transition: color var(--_color) var(--motion-ease-standard);
 }
+.seat[data-back='top'] .chair {
+  top: -0.5px;
+}
 .num {
   position: absolute;
-  top: 9px; /* Figma: the number sits 2 px above the box centre; with the backrest on top it sits 8 px lower, away from it */
+  top: 11px; /* Figma: the 16 px line sits 3 px above the box centre; with the backrest on top it sits 8 px lower, away from it */
   right: 0;
   left: 0;
   color: var(--_num);
@@ -169,13 +183,13 @@
   transition: color var(--_color) var(--motion-ease-standard);
 }
 .seat[data-back='top'] .num {
-  top: 17px;
+  top: 19px;
 }
 
-/* ---------- compartment (uz_compartment, 242 × 130) ---------- */
+/* ---------- compartment (uz_compartment in the scheme, 262 × 140) ---------- */
 .coupe {
-  width: 242px;
-  height: 130px;
+  width: 262px;
+  height: 140px;
 }
 .coupe[data-pressed] {
   transform: scale(0.97);
@@ -183,7 +197,7 @@
 }
 .coupe[data-state='free'] {
   --_fill: var(--color-bg-surface);
-  --_ring: var(--color-bg-sunken-strong);
+  --_ring: var(--divider-border-default); /* Figma uz_compartment Free: 1 px divider/border/default */
   --_sofa: var(--color-bg-sunken-strong);
   --_table: var(--color-bg-sunken-subtle);
   --_title: var(--color-text-primary);
@@ -200,7 +214,7 @@
 .coupe[data-state='selected'] {
   --_fill: var(--control-bg-accent);
   --_ring: transparent;
-  --_sofa: var(--control-text-inverse);
+  --_sofa: var(--control-bg-on-surface);
   --_table: var(--color-bg-sunken-subtle);
   --_title: var(--control-text-inverse);
   --_table-text: var(--color-text-tertiary);
@@ -216,41 +230,48 @@
     background-color var(--_color) var(--motion-ease-standard),
     box-shadow var(--_color) var(--motion-ease-standard);
 }
-.coupeSvg {
-  position: absolute;
-  top: 10px;
-  left: 40px;
-}
+/* inside 262 × 140, centred on 131 (Figma uz_compartment instance): title y 9, sofa y 34.3, table y 73.7, sofa y 103 */
 .sofa {
+  position: absolute;
+  left: 95px;
   fill: var(--_sofa);
   transition: fill var(--_color) var(--motion-ease-standard);
 }
-.coupeTable {
-  fill: var(--_table);
-  transition: fill var(--_color) var(--motion-ease-standard);
+.sofaTop {
+  top: 34.33px;
+}
+.sofaBottom {
+  top: 103px;
 }
 .coupeTitle,
-.coupeTableText {
+.coupeTable {
   position: absolute;
-  right: 0;
-  left: 0;
   text-align: center;
-  transition: color var(--_color) var(--motion-ease-standard);
+  transition:
+    color var(--_color) var(--motion-ease-standard),
+    background-color var(--_color) var(--motion-ease-standard);
 }
 .coupeTitle {
   top: 9px;
+  right: 0;
+  left: 0;
   color: var(--_title);
   font: var(--font-im-12-m);
   letter-spacing: var(--tracking-im-12-m);
   line-height: 14px;
 }
-.coupeTableText {
-  top: 66px;
-  height: 16px;
+/* the table («Стол», uz_table 72 × 18, radius 4): «стол» IM-12 R centred */
+.coupeTable {
+  top: 73.67px;
+  left: 95px;
+  width: 72px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  background: var(--_table);
   color: var(--_table-text);
   font: var(--font-im-12-r);
   letter-spacing: var(--tracking-im-12-r);
-  line-height: 16px;
+  line-height: 18px;
 }
 
 /* desktop only: a free seat darkens a little under the pointer */
@@ -282,29 +303,32 @@
   opacity: 0.85;
 }
 
-/* ---------- loading (Figma «Загрузка схемы») ---------- */
+/* ---------- loading (Figma «Загрузка схемы» 503:9446) ---------- */
 .skeleton {
-  width: 240px;
+  width: 300px; /* SCHEME_WIDTH, also set inline */
   margin: 0 auto;
-  padding: 40px 16px 16px;
+  padding: 40px 24px; /* no token for 40: Figma card padding */
   border-radius: var(--radius-xl);
   background: var(--color-bg-surface);
+  overflow: hidden;
 }
 .skeletonGrid {
   display: grid;
-  gap: 10px;
+  gap: var(--spacing-sm);
 }
-/* two pairs per row: 88 each, 32 between (the card is 240 with 16 on both sides) */
+/* two pairs per row, 100 each and 52 between (the card is 300 with 24 on both sides): the seats sit where the real ones will */
 .skeletonRow {
   display: flex;
   justify-content: space-between;
 }
 .skeletonPair {
   display: grid;
-  grid-template-columns: 40px 40px;
-  gap: var(--spacing-sm);
+  grid-template-columns: 44px 44px;
+  gap: var(--spacing-md);
 }
+/* VIP-купе: compartment blocks 262 × 140 at x 19, 8 apart, like the scheme (148 pitch) */
 .skeletonCoupes {
   display: grid;
   gap: var(--spacing-sm);
+  margin: 0 -5px; /* 24 → 19: the compartments are wider than the seat grid */
 }

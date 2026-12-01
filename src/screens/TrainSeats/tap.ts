@@ -15,8 +15,16 @@ const CLICK_WINDOW = 500;
 /** When the page scroller last scrolled because of the user (a finger on it, the momentum after a flick, a wheel). */
 let lastUserScroll = -Infinity;
 
-/** How long the momentum after a flick can last. */
-const MOMENTUM_MS = 3000;
+/** The momentum after a flick counts as the user's scrolling only while it keeps scrolling: 250 ms of quiet close the window. */
+const QUIET_MS = 250;
+
+/**
+ * When any tap target (seat or compartment) last saw a pointer-up, or a pointer-down that started a fling-stop. One timestamp for
+ * all of them: after a fling the browser may deliver the synthesized click to a DIFFERENT seat than the pointer events hit
+ * (the page moved under the finger). A click with no such pointer activity just before it is a keyboard / screen-reader
+ * activation (VoiceOver sends no pointer events at all).
+ */
+let lastPointerActivity = -Infinity;
 
 /**
  * Watches the scroller for scrolling the USER causes: scroll events while a touch is down, during the momentum after a touch
@@ -34,7 +42,7 @@ export function trackUserScroll(el: HTMLElement): () => void {
   };
   const onEnd = () => {
     down = false;
-    if (scrolledDuringTouch) momentumUntil = performance.now() + MOMENTUM_MS;
+    if (scrolledDuringTouch) momentumUntil = performance.now() + QUIET_MS;
   };
   const onWheel = () => {
     momentumUntil = performance.now() + 1500;
@@ -44,7 +52,10 @@ export function trackUserScroll(el: HTMLElement): () => void {
     if (down) {
       scrolledDuringTouch = true;
       lastUserScroll = now;
-    } else if (now < momentumUntil) lastUserScroll = now;
+    } else if (now < momentumUntil) {
+      lastUserScroll = now;
+      momentumUntil = Math.min(momentumUntil, now + QUIET_MS); // the window closes after 250 ms without a scroll event
+    }
   };
   const opts = { passive: true } as const;
   el.addEventListener('touchstart', onStart, opts);
@@ -81,22 +92,31 @@ export function playCue(el: HTMLElement | null, cue: Cue | null, amplitude = 1) 
   const from = running.length ? getComputedStyle(el).transform : 'none';
   running.forEach((a) => a.cancel());
   const start: Keyframe = { transform: from === 'none' ? 'translateX(0) scale(1)' : from };
-  const ease = 'cubic-bezier(0.23, 1, 0.32, 1)';
+  const OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'; // = --motion-ease-out
+  const IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)'; // strong ease-in-out for on-screen movement
   if (cue.kind === 'pop') {
-    // 1 → 1.06 → 1, ≤ 220 ms
-    el.animate([start, { transform: `scale(${1 + 0.06 * amplitude})`, offset: 0.4 }, { transform: 'scale(1)' }], { duration: 200 * m.scale, easing: ease });
-  } else {
-    // ±3 px, two cycles, 240 ms, no colour flash
+    // 1 → 1.06 → 1 in 200 ms: grow 80 ms (ease-out: starts at once), settle 120 ms (ease-in-out)
     el.animate(
       [
-        start,
-        { transform: 'translateX(-3px)', offset: 0.2 },
-        { transform: 'translateX(3px)', offset: 0.45 },
-        { transform: 'translateX(-3px)', offset: 0.7 },
-        { transform: 'translateX(3px)', offset: 0.88 },
+        { ...start, easing: OUT },
+        { transform: `scale(${1 + 0.06 * amplitude})`, offset: 0.4, easing: IN_OUT },
+        { transform: 'scale(1)' },
+      ],
+      { duration: 200 * m.scale, easing: 'linear' },
+    );
+  } else {
+    // two even cycles, the second smaller (damped like the iOS wrong-password shake), 48 ms per swing, 240 ms, no colour flash
+    const swing = 'cubic-bezier(0.45, 0, 0.55, 1)'; // symmetric sine-like in-out for an oscillation
+    el.animate(
+      [
+        { ...start, easing: swing },
+        { transform: 'translateX(-3px)', offset: 0.2, easing: swing },
+        { transform: 'translateX(3px)', offset: 0.4, easing: swing },
+        { transform: 'translateX(-2px)', offset: 0.6, easing: swing },
+        { transform: 'translateX(2px)', offset: 0.8, easing: swing },
         { transform: 'translateX(0)' },
       ],
-      { duration: 240 * m.scale, easing: ease },
+      { duration: 240 * m.scale, easing: 'linear' },
     );
   }
 }
@@ -125,9 +145,6 @@ export function useCue(cue: Cue | null, amplitude = 1) {
  */
 export function useTap(onTap: () => void, pressable = true) {
   const start = useRef<{ id: number; x: number; y: number; t: number; fling: boolean } | null>(null);
-  /** Clicks still to come from pointer-ups (one per pointer-up, within CLICK_WINDOW): they are not keyboard activations. */
-  const pendingClicks = useRef(0);
-  const swallowUntil = useRef(0);
   const delay = useRef(0);
   const [pressed, setPressed] = useState(false);
   const tap = useRef(onTap);
@@ -149,6 +166,7 @@ export function useTap(onTap: () => void, pressable = true) {
         const now = performance.now();
         const fling = now - lastUserScroll < FLING_MS;
         start.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: now, fling };
+        if (fling) lastPointerActivity = now; // the click of a fling-stop may land on another seat: no seat may take it for a keyboard click
         if (fling || !can.current) return;
         if (e.pointerType === 'touch') {
           window.clearTimeout(delay.current);
@@ -167,8 +185,7 @@ export function useTap(onTap: () => void, pressable = true) {
         const s = start.current;
         start.current = null;
         release();
-        pendingClicks.current++; // the click that follows belongs to this pointer, not to the keyboard
-        swallowUntil.current = performance.now() + CLICK_WINDOW;
+        lastPointerActivity = performance.now(); // the click that follows belongs to this pointer, not to the keyboard
         if (!s || s.id !== e.pointerId) return;
         if (s.fling || lastUserScroll > s.t) return; // it stopped a scroll (or the page scrolled under the finger): not a selection
         tap.current();
@@ -182,11 +199,8 @@ export function useTap(onTap: () => void, pressable = true) {
         release();
       },
       onClick(_e: MouseEvent) {
-        if (pendingClicks.current > 0 && performance.now() < swallowUntil.current) {
-          pendingClicks.current--; // a fast second tap may start before the first one's click has arrived: count them, do not reset
-          return;
-        }
-        pendingClicks.current = 0;
+        // any pointer activity on any seat within the window: this click is its echo (possibly retargeted), not an activation
+        if (performance.now() - lastPointerActivity < CLICK_WINDOW) return;
         tap.current();
       },
     },
